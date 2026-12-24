@@ -72,12 +72,28 @@ console.log('\n--- index.js ContactManifold is the extracted contact/manifold.js
     assert(CT.HolographicContactManifold === Manifold.HolographicContactManifold,
         'index.HolographicContactManifold === contact/manifold.HolographicContactManifold');
 
+    // Every other class index.js exposes is also the one its module defines.
+    const extracted = {
+        '../src/contact/manifold.js': ['GaugeExtendedManifold', 'summaryTable'],
+        '../src/contact/hamiltonian.js': ['ContactHamiltonian', 'ThermodynamicHamiltonian'],
+        '../src/contact/legendrian.js': ['LegendrianSubmanifold'],
+        '../src/contact/differential-form.js': ['DifferentialForm'],
+        '../src/physics/spacetime-metric.js': ['SpacetimeMetric', 'RelativisticHamiltonian'],
+        '../src/physics/spacetime-connection.js': ['ChristoffelSymbols', 'CovariantDerivative', 'ParallelTransport']
+    };
+    for (const [file, names] of Object.entries(extracted)) {
+        const mod = require(file);
+        for (const name of names) {
+            assert(CT[name] !== undefined && CT[name] === mod[name], `index.${name} === ${file} ${name}`);
+        }
+    }
+
     // The extracted class must still be fully functional through the public API.
     const g = CT.grandManifold();
     assert(g.dimension === 13, 'grandManifold() built from extracted class has dim 13');
     const h = CT.holographicManifold();
     assert(h.dimension === 7, 'holographicManifold() built from extracted class has dim 7');
-    // GaugeExtendedManifold (defined in index.js) extends the imported class.
+    // GaugeExtendedManifold extends the imported class.
     const ge = CT.gaugeExtended();
     assert(ge instanceof CT.GrandContactManifold,
         'GaugeExtendedManifold still extends the imported GrandContactManifold');

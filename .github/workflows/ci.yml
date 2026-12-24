@@ -28,4 +28,4 @@ jobs:
         run: npm run lint
 
       - name: Run test suite
-        run: node tests/run_all.js
+        run: npm run test:all

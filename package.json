@@ -7,6 +7,7 @@
   "types": "src/index.d.ts",
   "scripts": {
     "test": "node tests/test.js",
+    "test:all": "node tests/run_all.js",
     "test:watch": "nodemon --watch src --watch tests --exec 'npm test'",
     "lint": "eslint src/ tests/ examples/",
     "docs": "jsdoc -c jsdoc.json",

@@ -1,41 +1,7 @@
 /**
- * Test Runner for Mesh Tests
- * 
- * Runs all tests in tests/mesh/ directory.
+ * Runs all tests in tests/mesh/.
  */
 
-const { execSync } = require('child_process');
-const path = require('path');
-const fs = require('fs');
+const { runSuite, testsIn } = require('./run-suite.js');
 
-const testDir = path.join(__dirname, 'mesh');
-
-console.log('========================================');
-console.log('  MESH TEST SUITE');
-console.log('========================================\n');
-
-let passed = 0;
-let failed = 0;
-
-const testFiles = fs.readdirSync(testDir).filter(f => f.endsWith('.js'));
-
-for (const file of testFiles) {
-    const testPath = path.join(testDir, file);
-    console.log(`\n--- Running: ${file} ---\n`);
-
-    try {
-        execSync(`node "${testPath}"`, {
-            stdio: 'inherit',
-            cwd: path.join(__dirname, '..')
-        });
-        passed++;
-    } catch (err) {
-        failed++;
-    }
-}
-
-console.log('\n========================================');
-console.log(`  RESULTS: ${passed} passed, ${failed} failed`);
-console.log('========================================');
-
-process.exit(failed > 0 ? 1 : 0);
+process.exit(runSuite('Mesh', testsIn('mesh')) ? 0 : 1);

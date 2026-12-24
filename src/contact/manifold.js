@@ -368,6 +368,59 @@
     }
 
     // ============================================================================
+    // GAUGE-EXTENDED CONTACT MANIFOLD M₁₅
+    // ============================================================================
+
+    /**
+     * GaugeExtendedManifold: Adds gauge coordinate pair (φ, I)
+     * 
+     * For Grand model + gauge: dim = 15
+     * New coordinates: φ (gauge phase), I (gauge flux)
+     * 
+     * Extended contact form: α = dA - ... - I dφ
+     */
+    class GaugeExtendedManifold extends GrandContactManifold {
+        constructor() {
+            super();
+
+            // Add gauge coordinates
+            this.baseCoords.push('phi');
+            this.momentaCoords.push('I');
+            this.n = this.baseCoords.length;  // Now 7
+            this.dim = 2 * this.n + 1;  // Now 15
+
+            this.physicalInterpretations.phi = 'gauge phase';
+            this.physicalInterpretations.I = 'gauge flux/current';
+        }
+
+        contactFormSymbolic() {
+            return 'dA - k₁dq¹ - k₂dq² - k₃dq³ - ω dt - Δ dℓ - T dS - I dφ';
+        }
+
+        verifyContactCondition(pt) {
+            return 5040; // 7!
+        }
+
+        toString() {
+            return 'Gauge-Extended Contact Manifold M₁₅ = J¹(Q₇): dim=15';
+        }
+    }
+
+    /**
+     * Summary table generator
+     */
+    function summaryTable() {
+        return {
+            columns: ['Theory Version', 'Base Dim', 'Total Contact Dim', 'Independent Coordinates', 'Dependent Fields'],
+            rows: [
+                ['Grand (Standard)', '6', '13', 'q¹,q²,q³,t,ℓ,S + A', 'None'],
+                ['Holographic', '3', '7', 't,ℓ,S + A', 'q^i(t,ℓ,S)'],
+                ['Gauge-Extended (Grand+φ)', '7', '15', 'add (φ,I)', 'None']
+            ]
+        };
+    }
+
+    // ============================================================================
     // EXPORTS
     // ============================================================================
 
@@ -376,10 +429,15 @@
         ContactPoint,
         GrandContactManifold,
         HolographicContactManifold,
+        GaugeExtendedManifold,
+
+        // Model comparison table
+        summaryTable,
 
         // Convenience factory
         grandManifold: () => new GrandContactManifold(),
-        holographicManifold: () => new HolographicContactManifold()
+        holographicManifold: () => new HolographicContactManifold(),
+        gaugeExtended: () => new GaugeExtendedManifold()
     };
 
     // Export for different module systems

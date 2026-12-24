@@ -11,6 +11,8 @@
 (function (global) {
     'use strict';
 
+    const { sqrt, exp, log } = Math;
+
     // ============================================================================
     // CONTACT HAMILTONIAN DYNAMICS
     // ============================================================================
@@ -161,11 +163,121 @@
     }
 
     // ============================================================================
+    // EXTENDED THERMODYNAMIC HAMILTONIAN
+    // ============================================================================
+
+    /**
+     * ThermodynamicHamiltonian: Contact Hamiltonian for extended thermodynamics
+     * 
+     * Combines kinetic, potential, and thermodynamic terms
+     */
+    class ThermodynamicHamiltonian extends ContactHamiltonian {
+        /**
+         * @param {ContactManifold} manifold - Grand or Holographic manifold
+         * @param {Object} params - Physical parameters
+         */
+        constructor(manifold, params = {}) {
+            // Default parameters
+            const {
+                mass = 1,
+                potential = () => 0,
+                thermalCoupling = 1,
+                scalingDimension = 0
+            } = params;
+
+            // Build Hamiltonian function
+            const H = coords => {
+                let result = 0;
+
+                // Kinetic term: ½m|k|² = ½m(k₁² + k₂² + k₃²)
+                if ('k1' in coords) {
+                    const k1 = coords.k1 || 0;
+                    const k2 = coords.k2 || 0;
+                    const k3 = coords.k3 || 0;
+                    result += 0.5 * mass * (k1 * k1 + k2 * k2 + k3 * k3);
+                }
+
+                // Frequency-time coupling: ω
+                if ('omega' in coords) {
+                    result -= coords.omega;  // -ω for E = ℏω
+                }
+
+                // Dilatation term: Δ·ℓ contribution
+                if ('Delta' in coords && 'ell' in coords) {
+                    result += scalingDimension * coords.Delta;
+                }
+
+                // Thermal term: T·S coupling
+                if ('T' in coords && 'S' in coords) {
+                    result -= thermalCoupling * coords.T * coords.S;
+                }
+
+                // External potential
+                result += potential(coords);
+
+                return result;
+            };
+
+            super(manifold, H);
+            this.params = params;
+        }
+
+        /**
+         * Create dispersion relation Hamiltonian
+         * H = ω - c|k| (massless) or H = ω - √(c²|k|² + m²c⁴) (massive)
+         */
+        static dispersionRelation(manifold, c = 1, mass = 0) {
+            const H = coords => {
+                const k1 = coords.k1 || 0;
+                const k2 = coords.k2 || 0;
+                const k3 = coords.k3 || 0;
+                const omega = coords.omega || 0;
+                const kSq = k1 * k1 + k2 * k2 + k3 * k3;
+
+                if (mass === 0) {
+                    return omega - c * sqrt(kSq);
+                } else {
+                    return omega - sqrt(c * c * kSq + mass * mass * c * c * c * c);
+                }
+            };
+
+            return new ContactHamiltonian(manifold, H);
+        }
+
+        /**
+         * Create thermodynamic equation of state Hamiltonian
+         * For ideal gas: PV = NkT → H involves (T, S, ℓ)
+         */
+        static equationOfState(manifold, type = 'ideal') {
+            const H = coords => {
+                const T = coords.T || 0;
+                const S = coords.S || 0;
+                const ell = coords.ell || 0;
+                const lambda = exp(ell);
+
+                if (type === 'ideal') {
+                    // F = U - TS, with U ∝ T and V ∝ λ³
+                    return 1.5 * T - T * S + T * log(lambda * lambda * lambda);
+                } else if (type === 'van_der_waals') {
+                    // Van der Waals with constants a, b
+                    const a = 1, b = 0.1;
+                    const V = lambda * lambda * lambda;
+                    return T / (V - b) - a / (V * V) - T * S;
+                }
+                return 0;
+            };
+
+            return new ContactHamiltonian(manifold, H);
+        }
+    }
+
+    // ============================================================================
     // EXPORTS
     // ============================================================================
 
     const Hamiltonian = {
-        ContactHamiltonian
+        ContactHamiltonian,
+        ThermodynamicHamiltonian
     };
 
     // Export for different module systems

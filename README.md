@@ -173,7 +173,7 @@ $$\Omega = d\omega + \omega \wedge \omega$$
 ## 🧪 Testing
 
 ```bash
-npm test          # 79 core validation tests
+npm test          # 83 core validation tests
 node tests/run_all.js   # full suite across all runners
 ```
 
@@ -183,11 +183,11 @@ the namespaced modules, dedicated suites pin both layers so they cannot drift:
 
 | Suite | Command | Tests |
 |-------|---------|-------|
-| Core validation | `npm test` (`tests/test.js`) | 79 |
+| Core validation | `npm test` (`tests/test.js`) | 83 |
 | Number systems | `node tests/test_number_systems.js` | 27 |
 | Namespaced imports | `node tests/test_namespaced_imports.js` | 26 |
 | Root re-export shims | `node tests/test_root_shims.js` | 18 |
-| **Total** | | **150** |
+| **Total** | | **154** |
 
 `test_root_shims.js` asserts each root export is identity-equal to its
 namespaced counterpart, and `test_namespaced_imports.js` exercises the

@@ -104,6 +104,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `dihedralAngles()`: Angle between adjacent face normals
 - Test suite: 5 tests verifying icosahedron, flat grid, and Bianchi identity
 
+### Fixed
+
+- `SpacetimeMetric.flrw(a, -1)` (open universe) used sinh χ instead of sinh² χ
+  in its angular components. Results for k = -1 change; k = 0 and k = 1 do not.
+
 ### Planned
 - Additional spacetime metrics (Kerr, Reissner-Nordström)
 - Symplectic integrators for long-time evolution

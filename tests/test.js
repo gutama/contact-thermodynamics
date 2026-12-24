@@ -302,6 +302,23 @@ section('VIII. Gravitational Extension');
 }
 
 {
+    // FLRW curvature, checked against exact results
+    const x = [2, 0.7, 1.1, 0.4];
+    const scalar = (a, k) =>
+        new ET.ChristoffelSymbols(ET.SpacetimeMetric.flrw(a, k), 1e-4).ricciScalarAt(x);
+
+    // Static universe with a = 1: R = -6k in signature (+,-,-,-)
+    for (const k of [1, 0, -1]) {
+        assertApprox(scalar(() => 1, k), -6 * k, 1e-5, `Static FLRW, k = ${k}: R = ${-6 * k + 0}`);
+    }
+
+    // Milne universe (a = t, k = -1) is flat spacetime in expanding coordinates
+    const milne = new ET.ChristoffelSymbols(ET.SpacetimeMetric.flrw(t => t, -1), 1e-4);
+    const maxRiemann = Math.max(...milne.riemannAt(x).flat(3).map(Math.abs));
+    assertApprox(maxRiemann, 0, 1e-5, 'Milne universe: Riemann tensor vanishes');
+}
+
+{
     // Relativistic Hamiltonian (mass shell)
     const metric = ET.SpacetimeMetric.minkowski();
     const relH = new ET.RelativisticHamiltonian(metric, 1, null, 0);

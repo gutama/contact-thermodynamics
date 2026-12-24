@@ -32,9 +32,17 @@
             if (baseCoords.length !== momentaCoords.length) {
                 throw new Error('Base and momenta coordinates must have same dimension');
             }
+            this.fiberCoord = fiberCoord;
+            this._setCoords(baseCoords, momentaCoords);
+        }
+
+        /**
+         * Set the coordinates and everything derived from them. Subclasses that
+         * add coordinates must go through here so that points include them.
+         */
+        _setCoords(baseCoords, momentaCoords) {
             this.baseCoords = [...baseCoords];
             this.momentaCoords = [...momentaCoords];
-            this.fiberCoord = fiberCoord;
             this.n = this.baseCoords.length;  // dim(Q)
             this.dim = 2 * this.n + 1;   // dim(M) = 2n + 1
             this._allCoords = [...this.baseCoords, this.fiberCoord, ...this.momentaCoords];
@@ -384,10 +392,7 @@
             super();
 
             // Add gauge coordinates
-            this.baseCoords.push('phi');
-            this.momentaCoords.push('I');
-            this.n = this.baseCoords.length;  // Now 7
-            this.dim = 2 * this.n + 1;  // Now 15
+            this._setCoords([...this.baseCoords, 'phi'], [...this.momentaCoords, 'I']);
 
             this.physicalInterpretations.phi = 'gauge phase';
             this.physicalInterpretations.I = 'gauge flux/current';

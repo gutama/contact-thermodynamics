@@ -205,13 +205,8 @@ Subclasses: `GrandContactManifold` (the 13-D `M₁₃`, base
 `(q1,q2,q3,t,ell,S)`, momenta `(k1,k2,k3,omega,Delta,T)`, fiber `A`) and
 `HolographicContactManifold` (the 7-D `M₇`, base `(t,ell,S)`, momenta
 `(omega,Delta,T)`). Both are defined in the same file. `GaugeExtendedManifold`
-(same file) extends `GrandContactManifold` with a `(φ, I)` gauge pair —
-**caveat:** the current implementation only pushes `phi`/`I` into
-`baseCoords`/`momentaCoords` and bumps `n`/`dim`; it does not rebuild the
-inherited `_allCoords`/`_coordSet`. So `allCoords`, `hasCoord()`, and any other
-logic keyed on `_allCoords` will **not** see `phi`/`I` yet — the gauge
-extension is incomplete until that cache is rebuilt in the subclass
-constructor.
+(same file) extends `GrandContactManifold` with a `(φ, I)` gauge pair,
+which `allCoords`, points and Hamiltonian flow all include.
 
 #### `ContactPoint` — `src/contact/manifold.js`
 

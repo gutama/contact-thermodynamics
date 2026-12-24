@@ -163,6 +163,24 @@ section('IV. Contact Non-Degeneracy');
     assert(gaugeVol === 5040, 'Gauge-extended: α ∧ (dα)⁷ = 7! = 5040');
 }
 
+{
+    // The gauge pair (φ, I) is part of points, the contact form and the dynamics
+    const gauge = ET.gaugeExtended();
+    assert(gauge.allCoords.length === 15 && gauge.hasCoord('phi') && gauge.hasCoord('I'),
+        'Gauge-extended: 15 coordinates, including φ and I');
+
+    const pt = gauge.point({ phi: 0.5, I: 2 });
+    assert(pt.get('phi') === 0.5 && pt.get('I') === 2, 'Gauge-extended: points keep φ and I');
+    assertApprox(gauge.evaluateContactForm(pt, { A: 1, phi: 3 }), -5, 1e-12,
+        'Gauge-extended: α(v) = dA(v) - I dφ(v)');
+
+    // H = ½I² + ½φ² gives φ' = I, I' = -φ, a rotation in the (φ, I) plane
+    const ham = new ET.ContactHamiltonian(gauge, c => 0.5 * (c.I ** 2 + c.phi ** 2));
+    const end = ham.flow(gauge.point({ phi: 1 }), 0.01, 100).pop();
+    assertApprox(end.get('phi'), Math.cos(1), 1e-6, 'Gauge-extended flow: φ(1) = cos 1');
+    assertApprox(end.get('I'), -Math.sin(1), 1e-6, 'Gauge-extended flow: I(1) = -sin 1');
+}
+
 // ============================================================================
 // V. REEB VECTOR FIELD
 // ============================================================================

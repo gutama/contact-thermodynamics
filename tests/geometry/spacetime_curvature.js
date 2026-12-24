@@ -6,7 +6,7 @@
  */
 
 const CT = require('../../src/index.js');
-const { createTestTracker, assertApprox, summary } = require('../test-utils.js');
+const { createTestTracker, assert, assertApprox, summary } = require('../test-utils.js');
 
 const { SpacetimeManifoldGA, SpacetimeMetric, ChristoffelSymbols } = CT;
 const { sin, exp, abs, max } = Math;
@@ -85,5 +85,39 @@ const force = coupling => new CT.EntropicGravityHamiltonian(M13, system, {
 }).gradient(pt).q1;
 // With zero momentum the geometric part is constant, leaving d(12M²/r⁶)/dr
 assertApprox(t, force(1), -72 / r ** 7, 5e-5, 'Schwarzschild: d|Ω|²/dr = -72M²/r⁷');
+
+console.log('\nOff-diagonal metrics');
+const throwsOffDiagonal = fn => {
+    try { fn(); } catch (e) { return /only diagonal metrics/.test(e.message); }
+    return false;
+};
+
+// Kerr black hole in Boyer-Lindquist coordinates, M = 1, spin a = 0.5
+const kerr = ([, radius, theta]) => {
+    const a = 0.5;
+    const s2 = sin(theta) ** 2;
+    const sigma = radius ** 2 + a * a * (1 - s2);
+    const delta = radius ** 2 - 2 * radius + a * a;
+    const gtphi = 2 * a * radius * s2 / sigma;
+    return [
+        [1 - 2 * radius / sigma, 0, 0, gtphi],
+        [0, -sigma / delta, 0, 0],
+        [0, 0, -sigma, 0],
+        [gtphi, 0, 0, -(radius ** 2 + a * a + 2 * a * a * radius * s2 / sigma) * s2]
+    ];
+};
+const kerrGA = new SpacetimeManifoldGA(kerr);
+assert(t, throwsOffDiagonal(() => kerrGA.connectionBivector(point)), 'Kerr: connectionBivector throws');
+assert(t, throwsOffDiagonal(() => kerrGA.curvature2Form(point)), 'Kerr: curvature2Form throws');
+
+const kerrSystem = new CT.TwoMetricSystem({ covariant: kerr }, new CT.MatterInducedMetric({}));
+const kerrHamiltonian = new CT.EntropicGravityHamiltonian(M13, kerrSystem, { useGA: true });
+assert(t, throwsOffDiagonal(() => kerrHamiltonian.evaluate(pt.coords)), 'Kerr: GA-mode Hamiltonian throws');
+
+const kerrRicci = new ChristoffelSymbols(new SpacetimeMetric(kerr), 1e-3).ricciAt(point);
+assertApprox(t, max(...kerrRicci.flat().map(abs)), 0, 1e-4, 'Kerr: ChristoffelSymbols works, Ricci tensor = 0');
+
+const noisy = x => flatSpherical(x).map((row, i) => row.map((v, j) => (i === j ? v : 1e-16)));
+assert(t, !throwsOffDiagonal(() => new SpacetimeManifoldGA(noisy).computeTetrad(point)), 'Rounding-level off-diagonal terms are accepted');
 
 process.exit(summary(t));

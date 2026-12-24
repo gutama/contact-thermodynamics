@@ -369,6 +369,7 @@ Exports `RiemannianSpacetime` with the single class **`SpacetimeManifoldGA`**.
 Built on `GA.ContactAlgebra.spacetime()` = `Cl(1,3)`.
 
 - `computeTetrad(x)` — vierbein `E^a_u` (forms) and inverse `e_a^u` (vectors).
+  Diagonal metrics only; throws on off-diagonal terms.
 - `frame(x)` — tetrad components as the local Lorentz frame `e_a ≈ γ_a`.
 - `computeConnection(x)` — Ricci rotation coefficients `γ_abc`.
 - `connectionBivector(x)` — the **spin connection** `ω_a = ½ γ_abc e^b∧e^c` as an

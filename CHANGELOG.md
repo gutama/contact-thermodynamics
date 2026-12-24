@@ -118,6 +118,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `SpacetimeManifoldGA`, and `EntropicGravityHamiltonian` in GA mode, now throw
+  on a metric with off-diagonal terms instead of silently ignoring those terms.
 - `SpacetimeManifoldGA.curvature2Form` now returns the correct curvature. It
   omitted the C^c_ab ω_c term, used coordinate instead of frame derivatives, and
   combined ω × ω with the wrong relative sign. `riemannTensor`, `ricciTensor`,

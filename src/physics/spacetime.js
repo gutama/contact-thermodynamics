@@ -72,6 +72,23 @@
         return A.map(row => row.slice(n));
     }
 
+    /**
+     * Throw if g has an off-diagonal component above rounding error, measured
+     * relative to the diagonal so that the choice of units does not matter.
+     */
+    function assertDiagonal(g) {
+        for (let mu = 0; mu < 4; mu++) {
+            for (let nu = 0; nu < 4; nu++) {
+                if (mu !== nu && abs(g[mu][nu]) > EPSILON * sqrt(abs(g[mu][mu] * g[nu][nu]))) {
+                    throw new Error(
+                        `SpacetimeManifoldGA supports only diagonal metrics, but g[${mu}][${nu}] = ${g[mu][nu]}. ` +
+                        'Use ChristoffelSymbols for metrics with off-diagonal terms.'
+                    );
+                }
+            }
+        }
+    }
+
     function transpose(M) {
         return M[0].map((_, c) => M.map(r => r[c]));
     }
@@ -101,34 +118,21 @@
 
         /**
          * Compute Tetrad (Vierbein) e_a^u at point x
-         * Requirements: g_uv = e_a_u * e_b_v * eta^ab
-         * We use Graham-Schmidt or symmetric factorization to find e^a such that e^a · e^b = eta^ab
-         * 
-         * Returns { forward: [[e^0_u],...], inverse: [[e_0^u],...] }
-         * "forward" maps local (a) -> coordinate (u) vectors? 
-         * Convention: 
-         *   Tetrad matrix E^a_u  (rows are forms e^a)
-         *   g_uv = E^a_u E^b_v eta_ab
+         * Requirements: g_uv = E^a_u E^b_v eta_ab
+         *
+         * Only diagonal metrics are supported (Schwarzschild, FLRW, ...), where
+         * e^0 = sqrt(|g00|) dt, e^1 = sqrt(|g11|) dr, and so on.
+         *
+         * Returns { forms: E^a_u, vectors: e_a^u }, both with rows indexed by a.
+         * @throws {Error} If the metric has off-diagonal components at x
          */
         computeTetrad(x) {
             const g_metric = this.g(x); // Covariant metric g_uv
+            assertDiagonal(g_metric);
 
-            // For diagonal metrics (common case), tetrads are sqrt(|g_uu|)
-            // General case requires Cholesky-like decomposition
-            // We'll perform a simplified diagonalization for diagonal-dominant metrics
-            // or assume analytic form if provided (TODO: allow explicit tetrad func)
-
-            // Fallback: Analytical diagonal if off-diagonals are small
             const e = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]; // E^a_u (forms)
-
-            // Simplification: Assume diagonal for automatic extraction
-            // e^0 = sqrt(|g00|) dt, e^1 = sqrt(|g11|) dr ...
-            // This works for Schwarzschild, FLRW, etc.
-            // Check for off-diagonals later.
-
             for (let mu = 0; mu < 4; mu++) {
-                const val = abs(g_metric[mu][mu]);
-                e[mu][mu] = sqrt(val);
+                e[mu][mu] = sqrt(abs(g_metric[mu][mu]));
             }
 
             // Inverse tetrad e_a^u (vectors)

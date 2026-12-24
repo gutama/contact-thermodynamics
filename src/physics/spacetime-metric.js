@@ -112,7 +112,7 @@
                 let Sk2;
                 if (k === 0) Sk2 = chi * chi;
                 else if (k === 1) Sk2 = sin(chi) ** 2;
-                else Sk2 = (exp(chi) - exp(-chi)) / 2; // sinh²
+                else Sk2 = ((exp(chi) - exp(-chi)) / 2) ** 2; // sinh²χ
 
                 const sinTheta2 = sin(theta) ** 2;
                 return [

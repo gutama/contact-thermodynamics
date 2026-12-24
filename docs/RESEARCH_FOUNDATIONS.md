@@ -373,8 +373,9 @@ Built on `GA.ContactAlgebra.spacetime()` = `Cl(1,3)`.
 - `computeConnection(x)` — Ricci rotation coefficients `γ_abc`.
 - `connectionBivector(x)` — the **spin connection** `ω_a = ½ γ_abc e^b∧e^c` as an
   array of `Multivector` bivectors.
-- `curvature2Form(x)` — `Ω_ab = ∂_a ω_b − ∂_b ω_a + [ω_a, ω_b] − …`
-  (Cartan structure equation, using `Multivector.commutator`).
+- `curvature2Form(x)` — `Ω_ab = e_a(w_b) − e_b(w_a) + w_a × w_b − C^c_ab w_c`
+  with `w = −ω` (Cartan structure equation in the orthonormal frame, using
+  `Multivector.commutator`).
 - `riemannTensor`, `ricciTensor`, `ricciScalar`, `gaussianCurvature`,
   `curvatureNormSquared`.
 

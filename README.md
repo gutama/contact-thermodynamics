@@ -103,7 +103,7 @@ const M13 = CT.grandManifold();
 const pt = M13.physicalPoint(1, 0, 0, 0, 0, 1, 0.5, 0, 0, 1, 0, 1, 0);
 
 // Geometric Algebra
-const { Algebra } = CT;
+const { Algebra } = CT.algebra;
 const sta = new Algebra(1, 3);  // Cl(1,3) Spacetime Algebra
 ```
 
@@ -174,7 +174,7 @@ $$\Omega = d\omega + \omega \wedge \omega$$
 
 ```bash
 npm test          # 83 core validation tests
-node tests/run_all.js   # full suite across all runners
+npm run test:all   # every suite, as run in CI
 ```
 
 Coverage spans the **namespaced API** (`src/<namespace>/*.js`) directly, not
@@ -185,9 +185,9 @@ the namespaced modules, dedicated suites pin both layers so they cannot drift:
 |-------|---------|-------|
 | Core validation | `npm test` (`tests/test.js`) | 83 |
 | Number systems | `node tests/test_number_systems.js` | 27 |
-| Namespaced imports | `node tests/test_namespaced_imports.js` | 26 |
-| Root re-export shims | `node tests/test_root_shims.js` | 18 |
-| **Total** | | **154** |
+| Namespaced imports | `node tests/test_namespaced_imports.js` | 30 |
+| Root re-export shims | `node tests/test_root_shims.js` | 29 |
+| **Total** | | **169** |
 
 `test_root_shims.js` asserts each root export is identity-equal to its
 namespaced counterpart, and `test_namespaced_imports.js` exercises the

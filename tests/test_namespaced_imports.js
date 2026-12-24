@@ -79,10 +79,12 @@ console.log('\n--- all namespaced modules load with real exports ---\n');
     const modules = [
         'algebra/multivector.js',
         'algebra/number-systems.js',
+        'algebra/matrix4.js',
         'calculus/mesh.js',
         'calculus/grid.js',
         'calculus/mesh-derivative.js',
         'calculus/solvers.js',
+        'contact/differential-form.js',
         'contact/hamiltonian.js',
         'contact/legendrian.js',
         'contact/manifold.js',
@@ -91,6 +93,8 @@ console.log('\n--- all namespaced modules load with real exports ---\n');
         'geometry/riemannian-ga.js',
         'physics/entropic-gravity.js',
         'physics/spacetime.js',
+        'physics/spacetime-metric.js',
+        'physics/spacetime-connection.js',
         'physics/pilot-wave.js',
         'physics/g2-black-hole-remnant.js'
     ];

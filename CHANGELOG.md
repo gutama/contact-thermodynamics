@@ -78,6 +78,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `src/index.js` now only assembles the public API (~1148 → ~160 lines). Its
+  remaining classes moved to `src/contact/` and `src/physics/`, and are also
+  available as `CT.contact.*` and `CT.physics.*`. The flat API is unchanged.
+- The 4×4 matrix helpers live once, in `src/algebra/matrix4.js`. Loading
+  `index.js` or `entropic-gravity.js` through plain `<script>` tags now needs
+  the extracted modules loaded first; the order is listed in `src/index.js`.
+- `tests/run_all.js` (and so CI) runs every test file, including the core,
+  number-system, 3D/discrete Riemannian, entropic-gravity and G₂ tests that it
+  used to skip. Added `npm run test:all`.
+- `tests/verify-spacetime-ga.js` checks the frame-projected Schwarzschild
+  connection against M/(r²√f). It used to expect the coordinate value M/r².
+
 - Collapsed the remaining duplicated `ContactHamiltonian` and
   `LegendrianSubmanifold` class definitions out of `src/index.js`; the flat
   entry point now imports them from `src/contact/` so the root and namespaced

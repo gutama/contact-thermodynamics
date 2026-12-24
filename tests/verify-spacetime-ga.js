@@ -7,7 +7,7 @@
  */
 
 const { SpacetimeManifoldGA } = require('../src/riemannian-spacetime.js');
-const { abs, sqrt, sin, cos, PI } = Math;
+const { abs, sqrt, sin, PI } = Math;
 
 function assert(condition, msg) {
     if (!condition) {
@@ -95,35 +95,19 @@ console.log(`Point: r=${p1[1]}, theta=${p1[2]}`);
 
 const omegas = schwarzschild.connectionBivector(p1);
 
-// We expect specific non-zero components for Schwarzschild in standard tetrad
-// Non-zero gamma coeff: gamma_010 = M/r^2 (acceleration due to gravity)
-// This corresponds to omega_t (a=0) having a e^1^e^0 term? Or omega_0 having 01 term? 
-// Spin connection has indices omega^ab_mu.
-// The object returned is omega_mu (bivector).
-// omega_t should contain e_1 ^ e_0 term proportional to M/r^2.
+// omegas[a] is projected onto the orthonormal frame, not the coordinate basis.
+// The coordinate component is omega^01_t = M/r^2; projecting with e_0^t =
+// 1/sqrt(f) gives M/(r^2 sqrt(f)), the proper acceleration of a static observer.
 
 const omega_t = omegas[0]; // Time component
 console.log('omega_t (time component of connection):');
 console.log(omega_t.toString());
 
-// Check for e1^e0 term (or e0^e1)
-// In our basis, e0=1, e1=2 (bitmap 1, 2). e0^e1 is bitmap 3.
-// e1^e0 = -e0^e1.
-// Expected value: approx M/r^2 = 1/25 = 0.04
-// Let's inspect coefficients.
-
-// Note: Connection coefficients depend on the tetrad choice.
-// computeTetrad uses diagonal sqrt.
-// e^0 = sqrt(f) dt, e^1 = 1/sqrt(f) dr, e^2 = r dth, e^3 = r sin th dph
-// This is the standard static observer frame.
-// Known result: omega^0_1 = (M/r^2) e^0  (1-form) ?? No.
-// omega^0_1 = (M/r^2) dt ??
-// omega_t has component e0^e1 of magnitude related to gravitational force.
-
-// Let's just assert it is non-zero
-let magT = omega_t.norm();
-console.log(`omega_t norm: ${magT.toFixed(6)}`);
-assert(magT > 0.03 && magT < 0.05, 'Time connection has magnitude ~ M/r^2');
+const f1 = 1 - 2 * M / p1[1];
+const expectedT = M / (p1[1] * p1[1] * sqrt(f1));
+const magT = omega_t.norm();
+console.log(`omega_t norm: ${magT.toFixed(6)} (expected ${expectedT.toFixed(6)})`);
+assert(approx(magT, expectedT), 'Time connection has magnitude M/(r^2 sqrt(f))');
 
 // omega_phi (a=3) should have term related to cos(theta) and sin(theta)
 // On equator (theta=pi/2), cot(theta)=0, so some terms vanish

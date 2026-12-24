@@ -25,7 +25,7 @@ Please be respectful and constructive in all interactions. We welcome contributo
 2. Create a feature branch: `git checkout -b feature/your-feature`
 3. Make your changes
 4. Add/update tests as needed
-5. Run the test suite: `npm test`
+5. Run the test suite: `npm run test:all` (`npm test` runs the core tests only)
 6. Commit with clear messages
 7. Push to your fork
 8. Open a Pull Request
@@ -77,7 +77,8 @@ vectorField(pt) {
 ## Testing
 
 - All new features should have tests
-- Tests go in `tests/test.js`
+- Core tests go in `tests/test.js`; module tests go in the matching `tests/<area>/` folder
+- A new test file directly under `tests/` must be added to `tests/run_all.js` to run in CI
 - Use the existing test utilities:
 
 ```javascript

@@ -205,7 +205,7 @@ Subclasses: `GrandContactManifold` (the 13-D `M₁₃`, base
 `(q1,q2,q3,t,ell,S)`, momenta `(k1,k2,k3,omega,Delta,T)`, fiber `A`) and
 `HolographicContactManifold` (the 7-D `M₇`, base `(t,ell,S)`, momenta
 `(omega,Delta,T)`). Both are defined in the same file. `GaugeExtendedManifold`
-(in `src/index.js`) extends `GrandContactManifold` with a `(φ, I)` gauge pair —
+(same file) extends `GrandContactManifold` with a `(φ, I)` gauge pair —
 **caveat:** the current implementation only pushes `phi`/`I` into
 `baseCoords`/`momentaCoords` and bumps `n`/`dim`; it does not rebuild the
 inherited `_allCoords`/`_coordSet`. So `allCoords`, `hasCoord()`, and any other
@@ -240,7 +240,7 @@ This is where the **contact Hamiltonian vector field** is computed.
 - `flow(pt, dt, steps)` — RK4 integration of `X_H`, returns the trajectory as an
   array of `ContactPoint`s.
 
-`ThermodynamicHamiltonian` (in `src/index.js`) extends `ContactHamiltonian` with
+`ThermodynamicHamiltonian` (same file) extends `ContactHamiltonian` with
 a concrete `H` (kinetic `½m|k|²`, frequency `−ω`, dilatation, thermal `−T·S`).
 
 #### `LegendrianSubmanifold` — `src/contact/legendrian.js`

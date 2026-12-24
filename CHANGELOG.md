@@ -130,6 +130,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   mode is unchanged.
 - `SpacetimeMetric.flrw(a, -1)` (open universe) used sinh χ instead of sinh² χ
   in its angular components. Results for k = -1 change; k = 0 and k = 1 do not.
+- `GaugeExtendedManifold` (M₁₅) now includes `phi` and `I` in `allCoords`,
+  points, the Reeb field, gradients and Hamiltonian flow. They were dropped, so
+  the manifold behaved as M₁₃.
 
 ### Planned
 - Additional spacetime metrics (Kerr, Reissner-Nordström)

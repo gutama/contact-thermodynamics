@@ -118,6 +118,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `SpacetimeManifoldGA.curvature2Form` now returns the correct curvature. It
+  omitted the C^c_ab ω_c term, used coordinate instead of frame derivatives, and
+  combined ω × ω with the wrong relative sign. `riemannTensor`, `ricciTensor`,
+  `ricciScalar`, `gaussianCurvature` and `curvatureNormSquared` change with it,
+  as does `EntropicGravityHamiltonian` in GA mode (its default).
+- `EntropicGravityHamiltonian` in GA mode uses a default `differentiationStep` of
+  1e-3 instead of 1e-7, at which the entropic force was rounding noise. Tensor
+  mode is unchanged.
 - `SpacetimeMetric.flrw(a, -1)` (open universe) used sinh χ instead of sinh² χ
   in its angular components. Results for k = -1 change; k = 0 and k = 1 do not.
 

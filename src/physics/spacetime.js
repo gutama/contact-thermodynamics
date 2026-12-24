@@ -337,70 +337,68 @@
         /**
          * Compute Curvature 2-form Ω_ab (Riemann curvature in GA form)
          *
-         * Ω_ab = ∂_a ω_b - ∂_b ω_a + [ω_a, ω_b] - C^c_ab ω_c
+         * Ω_ab = e_a(w_b) - e_b(w_a) + w_a × w_b - C^c_ab w_c
          *
-         * This is the Cartan structure equation: Ω = dω + ω ∧ ω
-         * where [ω_a, ω_b] is the commutator product (gives ω ∧ ω contribution)
+         * This is the Cartan structure equation Ω = dw + w ∧ w in the orthonormal
+         * frame, where:
+         * - e_a(f) = e_a^u ∂_u f is the derivative along the frame vector e_a
+         * - w_a × w_b is the commutator product ½(w_a w_b - w_b w_a)
+         * - C^c_ab, from [e_a, e_b] = C^c_ab e_c, accounts for the frame vectors
+         *   not commuting
+         * - w_a = -ω_a, because connectionBivector() returns ω_a with
+         *   ∇_a e_b = -ω_a × e_b, and the equation needs ∇_a e_b = +w_a × e_b
+         *
+         * The result satisfies [∇_a, ∇_b] v - ∇_[a,b] v = Ω_ab × v.
          *
          * Returns 4x4 array of bivectors Ω[a][b] (antisymmetric)
          */
         curvature2Form(x) {
-            const h = this.h;
+            // The connection is itself a finite difference with step this.h, so its
+            // rounding error is amplified by 1/h here. A larger step limits that.
+            const h = 100 * this.h;
             const alg = this.algebra;
+            const eta = [1, -1, -1, -1];
 
-            // Get connection bivectors at x and nearby points
-            const omegas = this.connectionBivector(x);
+            const spinConnection = pt => this.connectionBivector(pt).map(B => B.scale(-1));
 
-            // Compute numerical derivatives of connection bivectors
-            // ∂_μ ω_ν for all μ, ν
-            const d_omega = []; // d_omega[mu][nu] = ∂_μ ω_ν
+            const w = spinConnection(x);
+            const gamma = this.computeConnection(x);
+            const { vectors: e_vec } = this.computeTetrad(x); // e_a^u
 
-            for (let mu = 0; mu < 4; mu++) {
-                const x_plus = [...x]; x_plus[mu] += h;
-                const x_minus = [...x]; x_minus[mu] -= h;
-
-                const omega_plus = this.connectionBivector(x_plus);
-                const omega_minus = this.connectionBivector(x_minus);
-
-                d_omega[mu] = [];
-                for (let nu = 0; nu < 4; nu++) {
-                    // ∂_μ ω_ν = (ω_ν(x+h) - ω_ν(x-h)) / 2h
-                    d_omega[mu][nu] = omega_plus[nu].sub(omega_minus[nu]).scale(1 / (2 * h));
-                }
+            // Coordinate derivatives: dw[u][b] = ∂_u w_b
+            const dw = [];
+            for (let u = 0; u < 4; u++) {
+                const x_plus = [...x]; x_plus[u] += h;
+                const x_minus = [...x]; x_minus[u] -= h;
+                const w_plus = spinConnection(x_plus);
+                const w_minus = spinConnection(x_minus);
+                dw[u] = w_plus.map((B, b) => B.sub(w_minus[b]).scale(1 / (2 * h)));
             }
 
-            // Get structure coefficients C^c_ab for non-coordinate correction
-            const gamma = this.computeConnection(x);
+            // Frame derivative: e_a(w_b) = e_a^u ∂_u w_b
+            const frameDerivative = (a, b) => {
+                let sum = alg.zero();
+                for (let u = 0; u < 4; u++) sum = sum.add(dw[u][b].scale(e_vec[a][u]));
+                return sum;
+            };
 
-            // Compute curvature 2-form components
-            // Ω_ab = ∂_a ω_b - ∂_b ω_a + [ω_a, ω_b] - C^c_ab ω_c
             const Omega = [];
-
             for (let a = 0; a < 4; a++) {
                 Omega[a] = [];
-                for (let b = 0; b < 4; b++) {
-                    if (a === b) {
-                        Omega[a][b] = alg.zero();
-                        continue;
+                Omega[a][a] = alg.zero();
+                for (let b = 0; b < a; b++) {
+                    let result = frameDerivative(a, b)
+                        .sub(frameDerivative(b, a))
+                        .add(w[a].commutator(w[b]));
+
+                    // Zero torsion gives C^c_ab = η^cc (gamma_abc - gamma_bac)
+                    for (let c = 0; c < 4; c++) {
+                        const C_cab = eta[c] * (gamma[a][b][c] - gamma[b][a][c]);
+                        result = result.sub(w[c].scale(C_cab));
                     }
 
-                    // Term 1: ∂_a ω_b
-                    let result = d_omega[a][b];
-
-                    // Term 2: -∂_b ω_a
-                    result = result.sub(d_omega[b][a]);
-
-                    // Term 3: [ω_a, ω_b] (commutator product)
-                    const commutator = omegas[a].commutator(omegas[b]);
-                    result = result.add(commutator);
-
-                    // Term 4: -C^c_ab ω_c (structure coefficient correction)
-                    // gamma[a][b][c] are the rotation coefficients
-                    // We need the structure coefficients, but they're related to gamma
-                    // For simplicity, we include the torsion-free contribution
-                    // In orthonormal frame, this term adjusts for non-holonomic basis
-
                     Omega[a][b] = result;
+                    Omega[b][a] = result.scale(-1);
                 }
             }
 
@@ -498,7 +496,8 @@
 
         /**
          * Compute scalar curvature density (for entropic gravity)
-         * This is |Ω|² = Σ_ab <Ω_ab Ω_ab~>
+         * This is |Ω|² = Σ_{a<b} η^aa η^bb <Ω_ab Ω_ab~> = ¼ R_abcd R^abcd,
+         * a quarter of the Kretschmann scalar (12 M²/r⁶ for Schwarzschild)
          */
         curvatureNormSquared(x) {
             const Omega = this.curvature2Form(x);

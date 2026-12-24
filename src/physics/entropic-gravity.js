@@ -656,8 +656,10 @@
             this.charge = options.charge || 0;
             this.gaugePotential = options.gaugePotential || (x => [0, 0, 0, 0]);
             this.entropicCoupling = options.entropicCoupling || 0.1;
-            this.h = options.differentiationStep || 1e-7;
             this.useGA = (options.useGA !== undefined) ? options.useGA : true;
+            // GA mode differentiates a curvature that is itself computed by finite
+            // differences; at 1e-7 the entropic force would be rounding noise.
+            this.h = options.differentiationStep || (this.useGA ? 1e-3 : 1e-7);
             this.useCurvature = (options.useCurvature !== undefined) ? options.useCurvature : true;
 
             // Constitutive relation for S↔G coupling

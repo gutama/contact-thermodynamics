@@ -398,6 +398,46 @@ console.log('\n--- Curved Space Pilot-Wave Tests ---\n');
     const hasNode = curvedPW.hasNodeNear(coords, 1e-6);
     assert(!hasNode, 'No node at equator (uniform amplitude)');
     console.log(`  ✓ Node detection working`);
+
+    // Parallel transport on a 2-sphere: the only tangent bivector is the tangent
+    // plane, which stays the tangent plane. Its components are the unit normal.
+    const maxDiff = (A, b) => Math.max(...A.toArray().map((x, i) => Math.abs(x - b[i])));
+    const normal = ([theta, phi]) =>
+        [Math.sin(theta) * Math.cos(phi), Math.sin(theta) * Math.sin(phi), Math.cos(theta)];
+    const plane = new RGA.Bivector3D(...normal([1, 0]));
+    const alongPath = curvedPW.parallelTransport(plane, [1, 0], [0.5, 1], 0.8);
+    assert(alongPath instanceof RGA.Bivector3D, 'Transport keeps the bivector class');
+    assert(maxDiff(alongPath, normal([1.4, 0.8])) < 1e-6, 'Transported tangent plane is the tangent plane');
+
+    let error = null;
+    try {
+        curvedPW.parallelTransport(new RGA.Bivector3D(0, 0, 1), [1, 0], [0, 1]);
+    } catch (e) {
+        error = e;
+    }
+    assert(error && /tangent space/.test(error.message), 'Transport rejects a bivector outside the tangent space');
+
+    // On a 3-sphere, circle θ = 1 of the equatorial 2-sphere (χ = π/2). The plane
+    // e_χ∧e_θ rotates against the frame by the angle Δφ·cos θ.
+    const onS3 = new CurvedSpacePilotWave(psi, new RGA.Sphere3D(1), kernel);
+    const frameAt = phi => onS3.manifold.frame([Math.PI / 2, 1, phi]).frame.map(RGA.normalize);
+    const [c0, t0] = frameAt(0);
+    const [c1, t1, p1] = frameAt(2);
+    const angle = 2 * Math.cos(1);
+    const e1 = t1.map((x, k) => x * Math.cos(angle) - p1[k] * Math.sin(angle));
+    const moved = onS3.parallelTransport(
+        RGA.Bivector4D.fromWedge(c0, t0), [Math.PI / 2, 1, 0], [0, 0, 1], 2);
+    assert(maxDiff(moved, RGA.Bivector4D.fromWedge(c1, e1).toArray()) < 1e-6,
+        'Transport on a 3-sphere rotates the plane by the expected angle');
+
+    // Transport preserves the norm, here in hyperbolic space, where the norm of a
+    // bivector at height z is that of its components over z²
+    const onH3 = new CurvedSpacePilotWave(psi, new RGA.HyperbolicSpace3D(), kernel);
+    const before = new RGA.Bivector3D(0.3, -0.5, 0.8);
+    const after = onH3.parallelTransport(before, [0, 0, 2], [1, 0.5, 1], 1);
+    assert(maxDiff(after, before.toArray()) > 0.1 && Math.abs(after.norm() / 9 - before.norm() / 4) < 1e-6,
+        'Transport in hyperbolic space preserves the norm');
+    console.log(`  ✓ Parallel transport of bivectors`);
 })();
 
 // ============================================================================

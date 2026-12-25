@@ -118,6 +118,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `CurvedSpacePilotWave.parallelTransport` no longer throws for every bivector.
+  It now transports bivectors in the tangent space, and rejects others.
 - TypeScript definitions now match the code. 34 of the 90 root exports had no
   type, and many of the others declared methods and constructors that do not
   exist. Each module has its own `index.d.ts`, so `CT.geometry` and

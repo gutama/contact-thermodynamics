@@ -1010,42 +1010,101 @@
         }
 
         /**
+         * dw^k/dλ = -Γ^k_ij v^i w^j for a vector transported along v, with Γ from
+         * the derivatives of the metric
+         */
+        _transportRate(coords, v, w, h = 1e-5) {
+            const dim = coords.length;
+            const dg = coords.map((_, l) => {
+                const plus = [...coords];
+                const minus = [...coords];
+                plus[l] += h;
+                minus[l] -= h;
+                const gPlus = this.manifold.metric(plus);
+                const gMinus = this.manifold.metric(minus);
+                return gPlus.map((row, i) => row.map((g, j) => (g - gMinus[i][j]) / (2 * h)));
+            });
+
+            // Γ_lij v^i w^j
+            const lowered = coords.map((_, l) => {
+                let sum = 0;
+                for (let i = 0; i < dim; i++) {
+                    for (let j = 0; j < dim; j++) {
+                        sum += 0.5 * (dg[i][l][j] + dg[j][l][i] - dg[l][i][j]) * v[i] * w[j];
+                    }
+                }
+                return sum;
+            });
+            return this.manifold.metricInverse(coords).map(row =>
+                -row.reduce((sum, g, l) => sum + g * lowered[l], 0));
+        }
+
+        /**
          * Parallel transport of spinor phase (bivector) along a path
          * 
-         * Solves: dS/dλ + ω(v) × S = 0
+         * Solves: ∇_v S = 0 for S = Σ s^{ij} e_i ∧ e_j, by transporting the
+         * frame vectors e_i and keeping the components s^{ij}.
          * 
-         * Uses the connection bivector to rotate the phase.
+         * The path is a straight line in coordinates, coords(λ) = start + λ·dir.
          * 
-         * @param {Object} spinorPhase - Bivector representing spinor phase
+         * @param {Object} spinorPhase - Bivector in the tangent space at the start,
+         *   in ambient components
          * @param {number[]} startCoords - Starting point
-         * @param {number[]} tangentDir - Direction of transport
-         * @param {number} distance - Geodesic distance to transport
+         * @param {number[]} tangentDir - Direction of transport (coordinate components)
+         * @param {number} distance - Length of the path in λ
          * @param {number} nSteps - Number of discretization steps
-         * @returns {Object} Transported spinor phase (Bivector)
+         * @returns {Object} Transported spinor phase (same bivector class)
+         * @throws {Error} If the bivector is not in the tangent space
          */
         parallelTransport(spinorPhase, startCoords, tangentDir, distance = 1, nSteps = 100) {
-            if (!this.connection) {
-                throw new Error('ConnectionBivector required for parallel transport');
+            const path = lambda => startCoords.map((c, i) => c + lambda * tangentDir[i]);
+            const Bivector = spinorPhase.constructor;
+            const inner = (A, B) => {
+                const b = B.toArray();
+                return A.toArray().reduce((sum, a, i) => sum + a * b[i], 0);
+            };
+
+            // Rebuild the start frame, as some manifolds scale its reciprocal vectors
+            // by a metric that does not come from ambient dot products
+            const { TangentFrame } = require('../geometry/riemannian-ga.js');
+            const start = new TangentFrame(this.manifold.frame(startCoords).frame);
+            const end = this.manifold.frame(path(distance));
+            const dim = startCoords.length;
+
+            // Transported frame vectors, in ambient components
+            const transported = start.frame.map((_, i) => {
+                let w = new Array(dim).fill(0);
+                w[i] = 1;
+                const dt = distance / nSteps;
+                const rate = (lambda, u) => this._transportRate(path(lambda), tangentDir, u);
+                const shift = (a, s, b) => a.map((x, k) => x + s * b[k]);
+                for (let step = 0; step < nSteps; step++) {
+                    const t = step * dt;
+                    const k1 = rate(t, w);
+                    const k2 = rate(t + dt / 2, shift(w, dt / 2, k1));
+                    const k3 = rate(t + dt / 2, shift(w, dt / 2, k2));
+                    const k4 = rate(t + dt, shift(w, dt, k3));
+                    w = w.map((x, k) => x + dt / 6 * (k1[k] + 2 * k2[k] + 2 * k3[k] + k4[k]));
+                }
+                return end.frame[0].map((_, k) =>
+                    w.reduce((sum, wj, j) => sum + wj * end.frame[j][k], 0));
+            });
+
+            let S = spinorPhase.scale(0);
+            let tangentPart = S;
+            for (let i = 0; i < dim; i++) {
+                for (let j = i + 1; j < dim; j++) {
+                    const s_ij = inner(spinorPhase,
+                        Bivector.fromWedge(start.reciprocal[i], start.reciprocal[j]));
+                    tangentPart = tangentPart.add(
+                        Bivector.fromWedge(start.frame[i], start.frame[j]).scale(s_ij));
+                    S = S.add(Bivector.fromWedge(transported[i], transported[j]).scale(s_ij));
+                }
             }
 
-            const dt = distance / nSteps;
-            let coords = [...startCoords];
-            let S = spinorPhase.clone ? spinorPhase.clone() : { ...spinorPhase };
-
-            for (let step = 0; step < nSteps; step++) {
-                // Get connection along tangent direction
-                const omega = this.connection.along(coords, tangentDir);
-
-                // dS = -ω × S dt (commutator product rotates spinor)
-                if (omega && typeof omega.commutatorWithBivector === 'function') {
-                    const dS = omega.commutatorWithBivector(S).scale(-dt);
-                    S = S.add(dS);
-                }
-
-                // Move along geodesic (simplified: linear for now)
-                for (let i = 0; i < coords.length; i++) {
-                    coords[i] += tangentDir[i] * dt;
-                }
+            const normalPart = spinorPhase.add(tangentPart.scale(-1)).norm();
+            if (normalPart > 1e-6 * spinorPhase.norm()) {
+                throw new Error('Parallel transport needs a bivector in the tangent space at startCoords');
             }
 
             return S;

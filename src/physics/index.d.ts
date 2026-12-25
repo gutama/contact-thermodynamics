@@ -555,13 +555,17 @@ export class CurvedSpacePilotWave {
         options?: { mass?: number; hbar?: number }
     );
     curvedDeBroglieVelocity(coords: number[], h?: number): number[];
-    parallelTransport(
-        spinorPhase: ConnectionBivector3D | Bivector4D,
+    /**
+     * Transport a bivector along start + λ·tangentDir, in coordinates. It must lie
+     * in the tangent space at the start; throws if it does not.
+     */
+    parallelTransport<B extends Bivector3D | ConnectionBivector3D | Bivector4D>(
+        spinorPhase: B,
         startCoords: number[],
         tangentDir: number[],
         distance?: number,
         nSteps?: number
-    ): ConnectionBivector3D | Bivector4D;
+    ): B;
     /** Monte Carlo average over the kernel */
     regularizedVelocityCurved(coords: number[], nSamples?: number): number[];
     hasNodeNear(coords: number[], threshold?: number): boolean;

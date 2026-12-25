@@ -1,8 +1,8 @@
 /**
  * Coordinate-Free Geodesic Solver via Geometric Calculus
  * 
- * Solves geodesic equations without indices using connection bivectors:
- *   ∇_v v = 0  ⟺  v̇ + ω(v) × v = 0
+ * Solves the geodesic equation in coordinate components:
+ *   ∇_v v = 0  ⟺  v̇ᵏ + eᵏ · (vʲ ∇_v eⱼ) = 0
  * 
  * Also provides parallel transport and holonomy computations.
  * 
@@ -51,10 +51,9 @@
     // ============================================================================
 
     /**
-     * Geodesic solver using connection bivector formulation.
+     * Geodesic solver.
      * 
-     * Solves the geodesic equation without indices:
-     *   ∇_v v = 0  ⟺  v̇ + ω(v) × v = 0
+     * Solves ∇_v v = 0, that is v̇ᵏ = -eᵏ · (vʲ ∇_v eⱼ).
      * 
      * Uses RK4 integration in coordinate space.
      */
@@ -68,36 +67,14 @@
         }
 
         /**
-         * Compute the geodesic acceleration (should be zero for geodesics).
-         * 
-         * The second-order ODE: ẍ + Γ(ẋ,ẋ) = 0
-         * In GA terms: v̇ = -ω(v) × v
+         * Coordinate acceleration of a geodesic: v̇ᵏ = -eᵏ · (vʲ ∇_v eⱼ)
          * 
          * @param {number[]} x - Position (coordinates)
          * @param {number[]} v - Velocity (coordinate components)
          * @returns {number[]} Acceleration dv/dt
          */
-        _acceleration(x, v, h = 1e-6) {
-            // Get connection along velocity
-            const omega_v = this.connection.along(x, v, h);
-
-            // Convert v to tangent space vector
-            const frame = this.manifold.frame(x);
-            let v_tangent = new Array(this.manifold.ambientDim).fill(0);
-            for (let i = 0; i < v.length; i++) {
-                for (let k = 0; k < this.manifold.ambientDim; k++) {
-                    v_tangent[k] += v[i] * frame.frame[i][k];
-                }
-            }
-
-            // ω(v) × v (rotation of v by connection)
-            const rotated = omega_v.commutatorWithVector(v_tangent);
-
-            // Project back to coordinate basis
-            const connectionAccel = frame.raise(rotated).slice(0, v.length);
-
-            // Acceleration = -ω(v) × v
-            return connectionAccel.map(x => -x);
+        _acceleration(x, v) {
+            return vecScale(this.connection.frameChange(x, v, v), -1);
         }
 
         /**
@@ -234,7 +211,7 @@
     /**
      * Parallel transport of vectors along curves.
      * 
-     * Solves: ẇ + ω(v) × w = 0
+     * Solves ∇_v w = 0, that is ẇᵏ = -eᵏ · (wʲ ∇_v eⱼ),
      * where v is the curve velocity and w is the transported vector.
      * 
      * Preserves the metric norm of the transported vector.
@@ -249,66 +226,31 @@
         }
 
         /**
-         * Compute the transport derivative: ∂w/∂t = -ω(v) × w
+         * Transport derivative: ẇᵏ = -eᵏ · (wʲ ∇_v eⱼ)
          * 
-         * @param {number[]} x - Position on curve
-         * @param {number[]} v - Curve velocity
+         * @param {{x: number[], v: number[]}} point - Position and velocity on the curve
          * @param {number[]} w - Vector being transported (coordinate components)
          * @returns {number[]} Time derivative of w
          */
-        _transportDerivative(x, v, w, h = 1e-6) {
-            const omega_v = this.connection.along(x, v, h);
-
-            // Convert w to tangent space
-            const frame = this.manifold.frame(x);
-            let w_tangent = new Array(this.manifold.ambientDim).fill(0);
-            for (let i = 0; i < w.length; i++) {
-                for (let k = 0; k < this.manifold.ambientDim; k++) {
-                    w_tangent[k] += w[i] * frame.frame[i][k];
-                }
-            }
-
-            // ω(v) × w
-            const rotated = omega_v.commutatorWithVector(w_tangent);
-
-            // Project back to coordinate basis
-            const result = frame.raise(rotated).slice(0, w.length);
-
-            // dw/dt = -ω(v) × w
-            return result.map(x => -x);
+        _transportDerivative({ x, v }, w) {
+            return vecScale(this.connection.frameChange(x, v, w), -1);
         }
 
         /**
          * RK4 step for parallel transport.
          * 
-         * @param {number[]} x - Position
-         * @param {number[]} v - Curve velocity
+         * @param {{x: number[], v: number[]}[]} points - Position and velocity at the
+         *   start, middle and end of the step
          * @param {number[]} w - Vector being transported
          * @param {number} dt
          * @returns {number[]} Updated w
          */
-        _rk4Step(x, v, w, dt) {
-            // k1
-            const k1 = this._transportDerivative(x, v, w);
-
-            // k2
-            const w2 = vecAdd(w, vecScale(k1, dt / 2));
-            const k2 = this._transportDerivative(x, v, w2);
-
-            // k3
-            const w3 = vecAdd(w, vecScale(k2, dt / 2));
-            const k3 = this._transportDerivative(x, v, w3);
-
-            // k4
-            const w4 = vecAdd(w, vecScale(k3, dt));
-            const k4 = this._transportDerivative(x, v, w4);
-
-            // Combine
-            const w_new = [];
-            for (let i = 0; i < w.length; i++) {
-                w_new[i] = w[i] + (dt / 6) * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]);
-            }
-            return w_new;
+        _rk4Step([start, middle, end], w, dt) {
+            const k1 = this._transportDerivative(start, w);
+            const k2 = this._transportDerivative(middle, vecAdd(w, vecScale(k1, dt / 2)));
+            const k3 = this._transportDerivative(middle, vecAdd(w, vecScale(k2, dt / 2)));
+            const k4 = this._transportDerivative(end, vecAdd(w, vecScale(k3, dt)));
+            return w.map((wi, i) => wi + (dt / 6) * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]));
         }
 
         /**
@@ -325,20 +267,19 @@
             const dt = (t1 - t0) / nSteps;
             const h = abs(dt) * 0.01;  // For numerical derivatives
 
+            // Position, and velocity by central difference
+            const at = t => ({
+                x: curve(t),
+                v: vecScale(vecAdd(curve(t + h), vecScale(curve(t - h), -1)), 1 / (2 * h))
+            });
+
             let w = w0.slice();
-            let t = t0;
-
+            let start = at(t0);
             for (let step = 0; step < nSteps; step++) {
-                const x = curve(t);
-
-                // Compute curve velocity via finite difference
-                const xPlus = curve(t + h);
-                const xMinus = curve(t - h);
-                const v = vecScale(vecAdd(xPlus, vecScale(xMinus, -1)), 1 / (2 * h));
-
-                // Transport step
-                w = this._rk4Step(x, v, w, dt);
-                t += dt;
+                const middle = at(t0 + (step + 0.5) * dt);
+                const end = at(t0 + (step + 1) * dt);
+                w = this._rk4Step([start, middle, end], w, dt);
+                start = end;
             }
 
             return w;
@@ -360,8 +301,13 @@
             for (let i = 1; i < t.length; i++) {
                 const dt = t[i] - t[i - 1];
 
-                // Use position and velocity from geodesic
-                w = this._rk4Step(x[i - 1], v[i - 1], w, dt);
+                // Middle of the step from the cubic through both ends
+                const [xa, xb, va, vb] = [x[i - 1], x[i], v[i - 1], v[i]];
+                const middle = {
+                    x: xa.map((_, k) => (xa[k] + xb[k]) / 2 + dt * (va[k] - vb[k]) / 8),
+                    v: xa.map((_, k) => 1.5 * (xb[k] - xa[k]) / dt - (va[k] + vb[k]) / 4)
+                };
+                w = this._rk4Step([{ x: xa, v: va }, middle, { x: xb, v: vb }], w, dt);
                 vectors.push(w.slice());
             }
 

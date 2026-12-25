@@ -51,17 +51,19 @@ console.log(`  g₂₂ = ${g[1][1].toFixed(4)}`);  // |e₂|²
 
 ### 3. Connection Bivector
 
-The **connection bivector ω** replaces Christoffel symbols. It describes how the frame rotates as you move along the manifold:
+The **connection bivector ω** describes how the frame rotates as you move along the manifold:
 
 ```
 ωᵢ = ½ eʲ ∧ (∂ᵢeⱼ)
 ```
 
-In GA, parallel transport of a vector v along direction u is:
+The covariant derivative of a vector w = wʲeⱼ along direction u is:
 
 ```
-∇ᵤv = u · ∂v + ω(u) × v
+∇ᵤw = (∂ᵤwʲ) eⱼ + wʲ ∇ᵤeⱼ
 ```
+
+Coordinate vectors eⱼ can stretch as well as rotate (on a sphere, |e_φ| = R sin θ), and a bivector only rotates. So the library computes the second term from the metric, with `connection.frameChange(coords, u, w)`. A vector is parallel transported when ∇ᵤw = 0.
 
 ```javascript
 const { ConnectionBivector } = RiemannianGA;

@@ -403,11 +403,13 @@ This encodes how the tangent frame rotates as you move along the manifold.
 
 ### Parallel Transport
 
-For a vector v transported along direction u:
+A vector $w = w^j e_j$ is parallel along direction u when its covariant derivative vanishes:
 
-$$\nabla_u v = u \cdot \partial v + \omega(u) \times v$$
+$$\nabla_u w = (\partial_u w^j)\, e_j + w^j \nabla_u e_j = 0$$
 
-The commutator ω × v performs infinitesimal rotation in the plane of ω.
+Coordinate vectors $e_j$ can stretch as well as rotate, and a commutator with ω only rotates, so the second term is computed from the metric:
+
+$$e_l \cdot \nabla_i e_j = \frac{1}{2}\left(\partial_i g_{lj} + \partial_j g_{li} - \partial_l g_{ij}\right)$$
 
 ### Curvature 2-Form
 

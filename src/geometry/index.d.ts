@@ -227,6 +227,8 @@ export class ConnectionBivector {
     computeAt(coords: number[], h?: number): ConnectionBivector3D[] | Bivector4D[];
     /** ω(u) = u^i ω_i */
     along(coords: number[], u: number[], h?: number): ConnectionBivector3D | Bivector4D;
+    /** Connection term of the covariant derivative ∇_u w, in coordinate components */
+    frameChange(coords: number[], u: number[], w: number[], h?: number): number[];
 }
 
 /** Curvature 2-form Ω = dω + ω ∧ ω */
@@ -245,7 +247,7 @@ export class Curvature2Form {
     scalarCurvature(coords: number[], h?: number): number;
 }
 
-/** Covariant derivative through the connection bivector */
+/** Covariant derivative of scalar and vector fields */
 export class GACovariantDerivative {
     readonly manifold: RiemannianManifold;
     readonly connection: ConnectionBivector;
@@ -255,7 +257,7 @@ export class GACovariantDerivative {
     scalarDerivative(f: (coords: number[]) => number, coords: number[], u: number[], h?: number): number;
     /** Covariant derivative of a vector field along u */
     vectorDerivative(V: (coords: number[]) => number[], coords: number[], u: number[], h?: number): number[];
-    /** ∇_v v */
+    /** Connection term of ∇_v v. Along a geodesic it equals -v̇ */
     selfDerivative(coords: number[], v: number[], h?: number): number[];
 }
 

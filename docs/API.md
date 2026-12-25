@@ -245,7 +245,8 @@ Compute connection bivectors ωᵢ from frame fields.
 ```javascript
 const { ConnectionBivector } = CT.geometry;
 const connection = new ConnectionBivector(manifold);
-const omega = connection.compute([θ, φ], 0);  // ω₀ at point
+const [omega0, omega1] = connection.computeAt([θ, φ]);
+const term = connection.frameChange([θ, φ], u, w);  // wʲ ∇ᵤeⱼ, in coordinate components
 ```
 
 ### Curvature2Form

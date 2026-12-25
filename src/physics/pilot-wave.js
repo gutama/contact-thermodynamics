@@ -1010,36 +1010,6 @@
         }
 
         /**
-         * dw^k/dλ = -Γ^k_ij v^i w^j for a vector transported along v, with Γ from
-         * the derivatives of the metric
-         */
-        _transportRate(coords, v, w, h = 1e-5) {
-            const dim = coords.length;
-            const dg = coords.map((_, l) => {
-                const plus = [...coords];
-                const minus = [...coords];
-                plus[l] += h;
-                minus[l] -= h;
-                const gPlus = this.manifold.metric(plus);
-                const gMinus = this.manifold.metric(minus);
-                return gPlus.map((row, i) => row.map((g, j) => (g - gMinus[i][j]) / (2 * h)));
-            });
-
-            // Γ_lij v^i w^j
-            const lowered = coords.map((_, l) => {
-                let sum = 0;
-                for (let i = 0; i < dim; i++) {
-                    for (let j = 0; j < dim; j++) {
-                        sum += 0.5 * (dg[i][l][j] + dg[j][l][i] - dg[l][i][j]) * v[i] * w[j];
-                    }
-                }
-                return sum;
-            });
-            return this.manifold.metricInverse(coords).map(row =>
-                -row.reduce((sum, g, l) => sum + g * lowered[l], 0));
-        }
-
-        /**
          * Parallel transport of spinor phase (bivector) along a path
          * 
          * Solves: ∇_v S = 0 for S = Σ s^{ij} e_i ∧ e_j, by transporting the
@@ -1066,7 +1036,8 @@
 
             // Rebuild the start frame, as some manifolds scale its reciprocal vectors
             // by a metric that does not come from ambient dot products
-            const { TangentFrame } = require('../geometry/riemannian-ga.js');
+            const { TangentFrame, ConnectionBivector } = require('../geometry/riemannian-ga.js');
+            const connection = new ConnectionBivector(this.manifold);
             const start = new TangentFrame(this.manifold.frame(startCoords).frame);
             const end = this.manifold.frame(path(distance));
             const dim = startCoords.length;
@@ -1076,7 +1047,8 @@
                 let w = new Array(dim).fill(0);
                 w[i] = 1;
                 const dt = distance / nSteps;
-                const rate = (lambda, u) => this._transportRate(path(lambda), tangentDir, u);
+                const rate = (lambda, u) =>
+                    connection.frameChange(path(lambda), tangentDir, u).map(x => -x);
                 const shift = (a, s, b) => a.map((x, k) => x + s * b[k]);
                 for (let step = 0; step < nSteps; step++) {
                     const t = step * dt;

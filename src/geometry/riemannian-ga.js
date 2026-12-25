@@ -1,8 +1,7 @@
 /**
  * Coordinate-Free Riemannian Geometry via Geometric Calculus
  * 
- * This module provides pure GA formulations that eliminate Christoffel symbols entirely.
- * All curvature computations use:
+ * Curvature is computed without Christoffel symbols, using:
  *   - Connection bivector ω instead of Γᵏᵢⱼ
  *   - Curvature 2-form Ω instead of Rˡᵢⱼₖ
  *   - Frame inner products instead of gᵢⱼ
@@ -10,8 +9,7 @@
  * Master Equations:
  *   Metric:        g_ij = e_i · e_j,    e^i · e_j = δ^i_j
  *   Connection:    ω_i = ½ e^j ∧ (∂_i e_j)
- *   Frame:         ∂_i e_j = ω_i × e_j
- *   Covariant:     ∇_u A = ∂_u A + ω(u) × A
+ *   Covariant:     ∇_u w = (∂_u w^j) e_j + w^j ∇_u e_j
  *   Curvature:     Ω = dω + ω ∧ ω
  *   Riemann:       [∇_u, ∇_v]w = Ω(u,v) × w
  *   Geodesic:      ∇_v v = 0
@@ -781,6 +779,49 @@
             }
             return result;
         }
+
+        /**
+         * Connection term of ∇_u w: how the coordinate frame changes along u.
+         *
+         *   ∇_u w = (∂_u wʲ) eⱼ + wʲ ∇_u eⱼ
+         *
+         * Returns eᵏ · (wʲ ∇_u eⱼ). A coordinate frame stretches as well as
+         * rotates, and a bivector can only rotate, so ω(u) × w is not enough.
+         * The term comes from the metric, which also covers manifolds without
+         * an embedding:
+         *
+         *   eₗ · ∇ᵢeⱼ = ½ (∂ᵢgₗⱼ + ∂ⱼgₗᵢ - ∂ₗgᵢⱼ)
+         *
+         * @param {number[]} coords - Point on manifold
+         * @param {number[]} u - Direction (coordinate components)
+         * @param {number[]} w - Vector (coordinate components)
+         * @param {number} h - Step size for numerical derivatives
+         * @returns {number[]} Coordinate components
+         */
+        frameChange(coords, u, w, h = 1e-5) {
+            const dim = coords.length;
+
+            // dg[l][i][j] = ∂ₗ gᵢⱼ
+            const dg = coords.map((_, l) => {
+                const plus = [...coords];
+                const minus = [...coords];
+                plus[l] += h;
+                minus[l] -= h;
+                const gPlus = this.manifold.metric(plus);
+                const gMinus = this.manifold.metric(minus);
+                return gPlus.map((row, i) => row.map((g, j) => (g - gMinus[i][j]) / (2 * h)));
+            });
+
+            const lowered = new Array(dim).fill(0);
+            for (let l = 0; l < dim; l++) {
+                for (let i = 0; i < dim; i++) {
+                    for (let j = 0; j < dim; j++) {
+                        lowered[l] += 0.5 * (dg[i][l][j] + dg[j][l][i] - dg[l][i][j]) * u[i] * w[j];
+                    }
+                }
+            }
+            return matVecMul(this.manifold.metricInverse(coords), lowered);
+        }
     }
 
     // ============================================================================
@@ -1063,10 +1104,8 @@
     // ============================================================================
 
     /**
-     * Covariant derivative using connection bivector:
-     *   ∇_u A = ∂_u A + ω(u) × A
-     * 
-     * Works on scalars, vectors, and bivectors.
+     * Covariant derivative of scalar and vector fields:
+     *   ∇_u w = (∂_u wʲ) eⱼ + wʲ ∇_u eⱼ
      */
     class GACovariantDerivative {
         /**
@@ -1104,7 +1143,7 @@
 
         /**
          * Covariant derivative of a vector field.
-         * ∇_u v = ∂_u v + ω(u) × v
+         * ∇_u V = (∂_u Vʲ) eⱼ + Vʲ ∇_u eⱼ
          * 
          * @param {Function} V - Vector field V(coords) → number[] (in coordinate basis)
          * @param {number[]} coords
@@ -1131,59 +1170,20 @@
                 }
             }
 
-            // Connection term: ω(u) × V
-            const omega_u = this.connection.along(coords, u, h);
-            const V_here = V(coords);
-
-            // Convert coordinate-basis vector to tangent space
-            const frame = this.manifold.frame(coords);
-            let V_tangent = new Array(this.manifold.ambientDim).fill(0);
-            for (let i = 0; i < dim; i++) {
-                for (let k = 0; k < this.manifold.ambientDim; k++) {
-                    V_tangent[k] += V_here[i] * frame.frame[i][k];
-                }
-            }
-
-            // Rotate by connection
-            const rotated = omega_u.commutatorWithVector(V_tangent);
-
-            // Convert back to coordinate basis
-            const connectionTerm = frame.raise(rotated).slice(0, dim);
-
-            // Total: ∇_u V = ∂_u V + ω(u) × V
-            return vecAdd(partialV, connectionTerm);
+            return vecAdd(partialV, this.connection.frameChange(coords, u, V(coords)));
         }
 
         /**
-         * Covariant derivative of a tangent vector along itself.
-         * ∇_v v for geodesic equation.
+         * Connection term of ∇_v v, that is vʲ ∇_v eⱼ. Along a geodesic
+         * it equals -v̇.
          * 
          * @param {number[]} coords - Current position
          * @param {number[]} v - Velocity (coordinate components)
          * @param {number} h
-         * @returns {number[]} Acceleration (should be zero for geodesic)
+         * @returns {number[]} Coordinate components
          */
-        selfDerivative(coords, v, h = 1e-6) {
-            // ∇_v v = v̇ + ω(v) × v
-            // But we need the actual derivative of v along the geodesic
-            // For now, just compute ω(v) × v term (the "connection acceleration")
-
-            const omega_v = this.connection.along(coords, v, h);
-
-            // Convert v to tangent space
-            const frame = this.manifold.frame(coords);
-            let v_tangent = new Array(this.manifold.ambientDim).fill(0);
-            for (let i = 0; i < v.length; i++) {
-                for (let k = 0; k < this.manifold.ambientDim; k++) {
-                    v_tangent[k] += v[i] * frame.frame[i][k];
-                }
-            }
-
-            // Connection term: ω(v) × v
-            const connectionAccel = omega_v.commutatorWithVector(v_tangent);
-
-            // Project back to coordinate basis
-            return frame.raise(connectionAccel).slice(0, v.length);
+        selfDerivative(coords, v, h = 1e-5) {
+            return this.connection.frameChange(coords, v, v, h);
         }
     }
 

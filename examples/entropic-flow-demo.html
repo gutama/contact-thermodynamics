@@ -71,11 +71,17 @@
             padding: 10px;
             backdrop-filter: blur(10px);
             border: 1px solid rgba(79, 209, 197, 0.2);
+            /* Keep the sphere in view while the controls scroll */
+            align-self: start;
+            position: sticky;
+            top: 10px;
         }
 
         #canvas {
             width: 100%;
+            display: block;
             height: 600px;
+            max-height: calc(100vh - 42px);
             border-radius: 8px;
             cursor: grab;
         }
@@ -280,6 +286,14 @@
         }
 
         @media (max-width: 900px) {
+            .canvas-container {
+                position: static;
+            }
+
+            #canvas {
+                height: 400px;
+            }
+
             .main-grid {
                 grid-template-columns: 1fr;
             }
@@ -299,7 +313,7 @@
     <div class="container">
         <header>
             <h1>Entropic Gradient Flow on Dynamic Spacetimes</h1>
-            <p>Particles driven by entropic forces on curved surfaces with evolving black holes</p>
+            <p>Particles on a sphere, driven by the entropic force around an evolving black hole</p>
         </header>
 
         <div class="main-grid">
@@ -319,11 +333,11 @@
                     </select>
                     <div class="slider-group">
                         <label>Initial Mass M: <span id="massVal">10.0</span></label>
-                        <input type="range" id="mass" min="1" max="50" step="0.5" value="10">
+                        <input type="range" id="mass" min="5" max="30" step="0.5" value="10">
                     </div>
                     <div class="slider-group">
-                        <label>Evaporation Rate: <span id="evapVal">0.001</span></label>
-                        <input type="range" id="evapRate" min="0" max="0.05" step="0.001" value="0.001">
+                        <label>Evaporation Rate: <span id="evapVal">0.005</span></label>
+                        <input type="range" id="evapRate" min="0" max="0.05" step="0.001" value="0.005">
                     </div>
                 </div>
 
@@ -352,7 +366,7 @@
                     <h3>Display</h3>
                     <div class="btn-group">
                         <button class="btn-secondary active" id="showMesh">Mesh</button>
-                        <button class="btn-secondary active" id="showEntropy">Entropy</button>
+                        <button class="btn-secondary active" id="showEntropy">Potential</button>
                     </div>
                     <div class="btn-group" style="margin-top: 8px;">
                         <button class="btn-secondary active" id="showHorizon">Horizon</button>
@@ -361,11 +375,11 @@
                     <div class="legend">
                         <div class="legend-item">
                             <div class="legend-color" style="background: #ff6b6b;"></div>
-                            <span>High S</span>
+                            <span>High V</span>
                         </div>
                         <div class="legend-item">
-                            <div class="legend-color" style="background: #4ecdc4;"></div>
-                            <span>Low S</span>
+                            <div class="legend-color" style="background: #1e5a78;"></div>
+                            <span>Low V</span>
                         </div>
                         <div class="legend-item">
                             <div class="legend-color" style="background: #f9ca24;"></div>
@@ -376,7 +390,7 @@
 
                 <!-- Statistics -->
                 <div class="panel">
-                    <h3>Black Hole Statistics</h3>
+                    <h3>Statistics</h3>
                     <div class="stats">
                         <div class="stat">
                             <div class="stat-value" id="statMass">10.00</div>
@@ -404,6 +418,10 @@
                             <div class="stat-value" id="statTime">0.00</div>
                             <div class="stat-label">Time</div>
                         </div>
+                        <div class="stat">
+                            <div class="stat-value" id="statScale">1.00</div>
+                            <div class="stat-label">Scale factor a</div>
+                        </div>
                     </div>
                 </div>
 
@@ -420,16 +438,24 @@
                         <input type="range" id="timeScale" min="0.1" max="5" step="0.1" value="1">
                     </div>
                     <div class="info-box">
-                        <strong>Physics:</strong> F = -alpha * grad(S)<br>
-                        Particles flow toward regions of higher entropy (toward the black hole).
-                        As the BH evaporates, its horizon shrinks via Hawking radiation.
+                        <strong>Physics:</strong> F = &minus;&alpha; &nabla;V, where V is the entropic
+                        potential from <code>EntropicMeshflow</code>. V peaks on the bright ring just
+                        outside the horizon. Particles inside the ring fall into the hole;
+                        particles outside it are pushed away. In the FLRW universe there is no
+                        hole and no force, and expansion slows the particles down.
+                        The shape of the field and the horizon's size on the sphere are
+                        choices made for this demo.
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
+    <script src="../src/utils.js"></script>
+    <script src="../src/calculus/mesh.js"></script>
+    <script src="../src/calculus/mesh-derivative.js"></script>
     <script src="../src/mesh-entropic-flow.js"></script>
+    <script src="entropic-flow-sim.js"></script>
     <script>
         // ====================================================================
         // RENDERER
@@ -439,13 +465,11 @@
             constructor(canvas) {
                 this.canvas = canvas;
                 this.ctx = canvas.getContext('2d');
-                this.width = canvas.width;
-                this.height = canvas.height;
-                this.center = [this.width / 2, this.height / 2];
 
                 this.rotationX = 0.4;
                 this.rotationY = 0;
-                this.zoom = 150;
+                this.zoom = 650;
+                this.resize();
 
                 this.dragging = false;
                 this.lastMouse = { x: 0, y: 0 };
@@ -453,7 +477,23 @@
                 this._setupEvents();
             }
 
+            /** Match the drawing buffer to the displayed size, so nothing is stretched. */
+            resize() {
+                const dpr = window.devicePixelRatio || 1;
+                this.width = this.canvas.clientWidth;
+                this.height = this.canvas.clientHeight;
+                this.center = [this.width / 2, this.height / 2];
+                this.canvas.width = Math.round(this.width * dpr);
+                this.canvas.height = Math.round(this.height * dpr);
+                this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+
             _setupEvents() {
+                window.addEventListener('resize', () => {
+                    this.resize();
+                    this.onRotate?.();
+                });
+
                 this.canvas.addEventListener('mousedown', e => {
                     this.dragging = true;
                     this.lastMouse = { x: e.clientX, y: e.clientY };
@@ -478,12 +518,13 @@
                 this.canvas.addEventListener('wheel', e => {
                     e.preventDefault();
                     this.zoom *= e.deltaY > 0 ? 0.95 : 1.05;
-                    this.zoom = Math.max(50, Math.min(500, this.zoom));
+                    this.zoom = Math.max(200, Math.min(2000, this.zoom));
                     this.onRotate?.();
                 });
             }
 
-            project(p) {
+            /** Rotate a point into view coordinates; the camera is at z = -5. */
+            toView(p) {
                 let [x, y, z] = p;
 
                 // Rotate around Y
@@ -496,8 +537,20 @@
                 const sinX = Math.sin(this.rotationX);
                 [y, z] = [y * cosX - z * sinX, y * sinX + z * cosX];
 
+                return [x, y, z];
+            }
+
+            /** True if a point on the sphere (centred at the origin) faces the camera. */
+            isVisible(p) {
+                const [x, y, z] = this.toView(p);
+                return x * x + y * y + z * z + 5 * z < 0;
+            }
+
+            project(p) {
+                const [x, y, z] = this.toView(p);
+
                 // Perspective
-                const scale = this.zoom / (z + 5);
+                const scale = this.zoom * Math.min(this.width, this.height) / 600 / (z + 5);
                 return {
                     x: this.center[0] + x * scale,
                     y: this.center[1] - y * scale,
@@ -510,11 +563,11 @@
                 this.ctx.fillRect(0, 0, this.width, this.height);
             }
 
-            drawMesh(mesh, entropyField, options = {}) {
+            drawMesh(mesh, potential, options = {}) {
                 const nF = mesh.nFaces;
                 const vertices = mesh.vertices;
                 const faces = mesh.faces;
-                const normals = mesh.faceNormals;
+                const normals = mesh.faceNormals();
 
                 const showMesh = options.showMesh !== false;
                 const showEntropy = options.showEntropy !== false;
@@ -552,7 +605,7 @@
                 facesWithDepth.sort((a, b) => b.depth - a.depth);
 
                 // Draw faces
-                const maxEntropy = entropyField ? Math.max(...entropyField) : 1;
+                const maxPotential = potential ? Math.max(...potential) : 1;
 
                 for (const face of facesWithDepth) {
                     const { idx, verts } = face;
@@ -570,13 +623,14 @@
 
                     // Color based on entropy
                     let r = 40, g = 60, b = 80;
-                    if (showEntropy && entropyField) {
-                        const avgS = (entropyField[i] + entropyField[j] + entropyField[k]) / 3;
-                        const t = avgS / (maxEntropy + 0.001);
-                        // Inferno-like colormap
-                        r = Math.floor(255 * Math.min(1, t * 2));
-                        g = Math.floor(100 * (1 - Math.abs(t - 0.5) * 2));
-                        b = Math.floor(200 * (1 - t));
+                    if (showEntropy && potential) {
+                        const avgV = (potential[i] + potential[j] + potential[k]) / 3;
+                        // Without a hole V is zero up to rounding
+                        const t = maxPotential > 1e-9 ? avgV / maxPotential : 0;
+                        // Low V #1e5a78 to high V #ff6b6b, as in the legend
+                        r = 30 + 225 * t;
+                        g = 90 + 17 * t;
+                        b = 120 - 13 * t;
                     }
 
                     this.ctx.fillStyle = `rgba(${r * intensity}, ${g * intensity}, ${b * intensity}, 0.8)`;
@@ -647,19 +701,22 @@
                     for (const state of particleStates) {
                         if (state.trail.length < 2) continue;
 
-                        this.ctx.strokeStyle = state.fellIntoHorizon
-                            ? 'rgba(233, 69, 96, 0.4)'
-                            : 'rgba(249, 202, 36, 0.4)';
+                        this.ctx.strokeStyle = state.alive
+                            ? 'rgba(249, 202, 36, 0.5)'
+                            : 'rgba(233, 69, 96, 0.6)';
                         this.ctx.lineWidth = 1.5;
 
+                        // Skip the part of the trail behind the sphere
                         this.ctx.beginPath();
-                        for (let i = 0; i < state.trail.length; i++) {
-                            const p = this.project(state.trail[i]);
-                            if (i === 0) {
-                                this.ctx.moveTo(p.x, p.y);
-                            } else {
-                                this.ctx.lineTo(p.x, p.y);
+                        let drawing = false;
+                        for (const point of state.trail) {
+                            const visible = this.isVisible(point);
+                            if (visible) {
+                                const p = this.project(point);
+                                if (drawing) this.ctx.lineTo(p.x, p.y);
+                                else this.ctx.moveTo(p.x, p.y);
                             }
+                            drawing = visible;
                         }
                         this.ctx.stroke();
                     }
@@ -670,6 +727,15 @@
                     if (!state.alive) continue;
 
                     const p = this.project(state.position);
+
+                    // Behind the sphere: a faint dot only
+                    if (!this.isVisible(state.position)) {
+                        this.ctx.fillStyle = 'rgba(249, 202, 36, 0.3)';
+                        this.ctx.beginPath();
+                        this.ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+                        this.ctx.fill();
+                        continue;
+                    }
 
                     // Glow effect
                     const gradient = this.ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 15);
@@ -695,7 +761,7 @@
                         state.velocity[2] * state.velocity[2]
                     );
                     if (speed > 0.01) {
-                        const scale = 20 / speed;
+                        const scale = 0.25 / speed; // fixed arrow length
                         const end = [
                             state.position[0] + state.velocity[0] * scale,
                             state.position[1] + state.velocity[1] * scale,
@@ -718,248 +784,119 @@
         // DEMO APPLICATION
         // ====================================================================
 
+        const byId = id => document.getElementById(id);
+
         class EntropicFlowDemo {
             constructor() {
-                this.canvas = document.getElementById('canvas');
-                this.renderer = new Renderer3D(this.canvas);
+                this.sim = new EntropicFlowSim.EntropicFlowSimulation({ mode: 'evaporating' });
+                this.renderer = new Renderer3D(byId('canvas'));
                 this.renderer.onRotate = () => this.render();
 
-                // Create mesh (sphere)
-                this.mesh = MeshEntropicFlow.createSphereMesh(1.5, 32, 20);
-
-                // Create black hole
-                this.blackHole = new MeshEntropicFlow.DynamicBlackHoleMetric({
-                    initialMass: 10,
-                    evaporationRate: 0.001,
-                    accretionRate: 0,
-                    position: [0, 0, 0]
-                });
-
-                // Create particle system
-                this.particleSystem = new MeshEntropicFlow.MeshParticleSystem(this.mesh, {
-                    entropyCoupling: 1.0,
-                    damping: 0,
-                    dt: 0.01
-                });
-
-                // Generate initial entropy field
-                this.entropyField = this.blackHole.generateEntropyField(this.mesh);
-
-                // Simulation state
                 this.playing = false;
-                this.dt = 0.02;
                 this.timeScale = 1.0;
-                this.simTime = 0;
 
-                // Display options
                 this.showMesh = true;
                 this.showEntropy = true;
                 this.showHorizon = true;
                 this.showTrails = true;
+
+                // Particles on both sides of the ring
+                const ring = this.sim.ringRadius;
+                for (let i = 0; i < 6; i++) {
+                    this.sim.addOrbitingParticle(ring * 0.85, i * Math.PI / 3, 0.03);
+                    this.sim.addOrbitingParticle(ring * 1.3, (i + 0.5) * Math.PI / 3, 0.05);
+                }
 
                 this._setupControls();
                 this.render();
             }
 
             _setupControls() {
-                // Spacetime selection
-                document.getElementById('spacetimeSelect').addEventListener('change', e => {
-                    const type = e.target.value;
-                    this.blackHole.evaporationRate = 0;
-                    this.blackHole.accretionRate = 0;
-
-                    switch (type) {
-                        case 'static':
-                            break;
-                        case 'evaporating':
-                            this.blackHole.evaporationRate = parseFloat(document.getElementById('evapRate').value);
-                            break;
-                        case 'accreting':
-                            this.blackHole.accretionRate = 0.5;
-                            break;
-                        case 'flrw':
-                            // For FLRW, use uniform entropy
-                            break;
-                    }
-                    this.render();
-                });
-
-                // Mass slider
-                document.getElementById('mass').addEventListener('input', e => {
-                    const val = parseFloat(e.target.value);
-                    document.getElementById('massVal').textContent = val.toFixed(1);
-                    this.blackHole.M0 = val;
-                    this.blackHole.M = val;
-                    this.entropyField = this.blackHole.generateEntropyField(this.mesh);
-                    this.render();
-                });
-
-                // Evaporation rate
-                document.getElementById('evapRate').addEventListener('input', e => {
-                    const val = parseFloat(e.target.value);
-                    document.getElementById('evapVal').textContent = val.toFixed(3);
-                    this.blackHole.evaporationRate = val;
-                });
-
-                // Entropy coupling
-                document.getElementById('coupling').addEventListener('input', e => {
-                    const val = parseFloat(e.target.value);
-                    document.getElementById('couplingVal').textContent = val.toFixed(1);
-                    this.particleSystem.entropyCoupling = val;
-                });
-
-                // Damping
-                document.getElementById('damping').addEventListener('input', e => {
-                    const val = parseFloat(e.target.value);
-                    document.getElementById('dampingVal').textContent = val.toFixed(2);
-                    this.particleSystem.damping = val;
-                });
-
-                // Time scale
-                document.getElementById('timeScale').addEventListener('input', e => {
-                    const val = parseFloat(e.target.value);
-                    document.getElementById('timeScaleVal').textContent = val.toFixed(1);
-                    this.timeScale = val;
-                });
-
-                // Particle buttons
-                document.getElementById('addParticle').addEventListener('click', () => {
-                    // Add particle at top of sphere with downward velocity
-                    const nF = this.mesh.nFaces;
-                    // Find a face near the top
-                    let topFace = 0;
-                    let maxY = -Infinity;
-                    for (let t = 0; t < nF; t++) {
-                        const i = this.mesh.faces[t * 3];
-                        const y = this.mesh.vertices[i * 3 + 1];
-                        if (y > maxY) {
-                            maxY = y;
-                            topFace = t;
-                        }
-                    }
-
-                    this.particleSystem.addParticle({
-                        faceIdx: topFace,
-                        barycentricCoords: [0.4, 0.3, 0.3],
-                        velocity: [0.1, -0.05, 0.1]
-                    });
-                    this.render();
-                });
-
-                document.getElementById('addRandom').addEventListener('click', () => {
-                    // Random velocity
-                    const theta = Math.random() * 2 * Math.PI;
-                    const phi = Math.random() * Math.PI;
-                    const speed = 0.05 + Math.random() * 0.1;
-                    const vx = speed * Math.sin(phi) * Math.cos(theta);
-                    const vy = speed * Math.cos(phi);
-                    const vz = speed * Math.sin(phi) * Math.sin(theta);
-
-                    this.particleSystem.addRandomParticle([vx, vy, vz]);
-                    this.render();
-                });
-
-                document.getElementById('clearParticles').addEventListener('click', () => {
-                    this.particleSystem.clearParticles();
-                    this.render();
-                });
-
-                // Display toggles
-                const toggleBtn = (id, prop) => {
-                    document.getElementById(id).addEventListener('click', e => {
-                        this[prop] = !this[prop];
-                        e.target.classList.toggle('active', this[prop]);
+                const onSlider = (id, label, digits, apply) => {
+                    byId(id).addEventListener('input', e => {
+                        const val = parseFloat(e.target.value);
+                        byId(label).textContent = val.toFixed(digits);
+                        apply(val);
                         this.render();
                     });
                 };
+                onSlider('mass', 'massVal', 1, val => this.sim.setMass(val));
+                onSlider('evapRate', 'evapVal', 3, val => { this.sim.evaporationRate = val; });
+                onSlider('coupling', 'couplingVal', 1, val => { this.sim.coupling = val; });
+                onSlider('damping', 'dampingVal', 2, val => { this.sim.damping = val; });
+                onSlider('timeScale', 'timeScaleVal', 1, val => { this.timeScale = val; });
 
-                toggleBtn('showMesh', 'showMesh');
-                toggleBtn('showEntropy', 'showEntropy');
-                toggleBtn('showHorizon', 'showHorizon');
-                toggleBtn('showTrails', 'showTrails');
-
-                // Simulation controls
-                document.getElementById('btnPlay').addEventListener('click', () => {
-                    this.playing = !this.playing;
-                    document.getElementById('btnPlay').textContent = this.playing ? 'Pause' : 'Play';
-                    if (this.playing) this.animate();
-                });
-
-                document.getElementById('btnStep').addEventListener('click', () => {
-                    this.step();
-                    this.render();
-                });
-
-                document.getElementById('btnReset').addEventListener('click', () => {
-                    this.blackHole.reset();
-                    this.blackHole.M = this.blackHole.M0;
-                    this.simTime = 0;
-                    this.entropyField = this.blackHole.generateEntropyField(this.mesh);
-                    this.particleSystem.particles.forEach(p => {
-                        p.clearTrail();
+                const onClick = (id, action) => {
+                    byId(id).addEventListener('click', () => {
+                        action();
+                        this.render();
                     });
+                };
+                onClick('addParticle', () => {
+                    // Just outside the ring, at a new angle each time (golden angle)
+                    const angle = this.sim.particles.length * 2.39996;
+                    this.sim.addOrbitingParticle(1.15 * this.sim.ringRadius || 1, angle, 0.1);
+                });
+                onClick('addRandom', () => this.sim.addRandomParticle());
+                onClick('clearParticles', () => this.sim.clearParticles());
+                onClick('btnStep', () => this.sim.step(0.1));
+                onClick('btnReset', () => this.sim.reset());
+
+                byId('spacetimeSelect').addEventListener('change', e => {
+                    this.sim.setMode(e.target.value);
                     this.render();
+                });
+
+                for (const prop of ['showMesh', 'showEntropy', 'showHorizon', 'showTrails']) {
+                    onClick(prop, () => {
+                        this[prop] = !this[prop];
+                        byId(prop).classList.toggle('active', this[prop]);
+                    });
+                }
+
+                byId('btnPlay').addEventListener('click', () => {
+                    this.playing = !this.playing;
+                    byId('btnPlay').textContent = this.playing ? 'Pause' : 'Play';
+                    cancelAnimationFrame(this.frame);
+                    this.lastFrame = null;
+                    if (this.playing) this.frame = requestAnimationFrame(t => this.animate(t));
                 });
             }
 
-            step() {
-                const dt = this.dt * this.timeScale;
-
-                // Evolve black hole
-                this.blackHole.evolve(dt);
-
-                // Update entropy field
-                this.entropyField = this.blackHole.generateEntropyField(this.mesh);
-
-                // Step particles
-                this.particleSystem.step(this.entropyField, dt, this.blackHole);
-
-                this.simTime += dt;
-            }
-
-            animate() {
-                if (!this.playing) return;
-
-                this.step();
+            /** One time unit per second at 1x, whatever the display's refresh rate. */
+            animate(now) {
+                const elapsed = this.lastFrame === null ? 0 : (now - this.lastFrame) / 1000;
+                this.lastFrame = now;
+                if (elapsed > 0) this.sim.step(Math.min(elapsed, 0.05) * this.timeScale);
                 this.render();
-
-                requestAnimationFrame(() => this.animate());
+                this.frame = requestAnimationFrame(t => this.animate(t));
             }
 
             render() {
-                this.renderer.clear();
-
-                // Draw mesh with entropy coloring
-                this.renderer.drawMesh(this.mesh, this.entropyField, {
+                const { sim, renderer } = this;
+                renderer.clear();
+                renderer.drawMesh(sim.mesh, sim.potential, {
                     showMesh: this.showMesh,
                     showEntropy: this.showEntropy
                 });
-
-                // Draw horizon
-                if (this.showHorizon) {
-                    // Scale horizon to mesh coordinate system
-                    const horizonScale = 0.1; // Adjust based on mesh size
-                    this.renderer.drawHorizon(
-                        this.blackHole.horizonRadius() * horizonScale,
-                        this.blackHole.position
-                    );
+                if (this.showHorizon && sim.hasHole) {
+                    renderer.drawHorizon(sim.horizonOnSphere, sim.holePosition);
                 }
-
-                // Draw particles
-                const states = this.particleSystem.getParticleStates();
-                this.renderer.drawParticles(states, this.showTrails);
-
-                // Update stats
+                renderer.drawParticles(sim.particles, this.showTrails);
                 this.updateStats();
             }
 
             updateStats() {
-                document.getElementById('statMass').textContent = this.blackHole.getMass().toFixed(2);
-                document.getElementById('statTemp').textContent = this.blackHole.hawkingTemperature().toFixed(4);
-                document.getElementById('statHorizon').textContent = this.blackHole.horizonRadius().toFixed(1);
-                document.getElementById('statEntropy').textContent = Math.round(this.blackHole.entropy());
-                document.getElementById('statParticles').textContent = this.particleSystem.aliveCount();
-                document.getElementById('statTime').textContent = this.simTime.toFixed(2);
+                const { sim } = this;
+                const hole = sim.blackHole;
+                const forHole = text => (sim.hasHole ? text : '\u2013');
+                byId('statMass').textContent = forHole(hole.M.toFixed(2));
+                byId('statTemp').textContent = forHole(hole.temperature.toFixed(4));
+                byId('statHorizon').textContent = forHole(hole.horizonRadius.toFixed(1));
+                byId('statEntropy').textContent = forHole(String(Math.round(hole.entropy)));
+                byId('statParticles').textContent = sim.aliveCount();
+                byId('statTime').textContent = sim.time.toFixed(2);
+                byId('statScale').textContent = sim.scaleFactor.toFixed(2);
             }
         }
 

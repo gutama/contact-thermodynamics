@@ -168,6 +168,7 @@ $$\Omega = d\omega + \omega \wedge \omega$$
 
 - **[3D EM Wave](examples/em-wave-3d.html)** — Maxwell solver visualization
 - **[Riemannian Geodesics](examples/riemannian-ga-demo.html)** — Sphere, Torus, Hyperbolic Plane
+- **[Entropic Flow](examples/entropic-flow-demo.html)** — Particles around an evolving black hole on a sphere
 - **[Pilot-Wave Demo](examples/pilot-wave-demo.js)** — Quantum relaxation
 
 ## 🧪 Testing

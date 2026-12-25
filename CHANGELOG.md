@@ -118,6 +118,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `examples/entropic-flow-demo.html` works again. It called a `MeshEntropicFlow`
+  API that the library never had; it now runs on `EntropicMeshflow` through
+  `examples/entropic-flow-sim.js`.
 - `SpacetimeManifoldGA`, and `EntropicGravityHamiltonian` in GA mode, now throw
   on a metric with off-diagonal terms instead of silently ignoring those terms.
 - `SpacetimeManifoldGA.curvature2Form` now returns the correct curvature. It

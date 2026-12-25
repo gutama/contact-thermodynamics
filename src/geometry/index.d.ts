@@ -237,12 +237,12 @@ export class Curvature2Form {
     readonly connection: ConnectionBivector;
 
     constructor(manifold: RiemannianManifold);
-    /** Ω_ij, indexed [i][j] */
+    /** Ω_ij, indexed [i][j]. On a surface, Ω_01 = K e_0 ∧ e_1 */
     compute(coords: number[], h?: number): ConnectionBivector3D[][] | Bivector4D[][];
     gaussianCurvature(coords: number[], h?: number): number;
     gaussianCurvatureViaMetric(coords: number[], h?: number): number;
     gaussianCurvatureViaShapeOperator(coords: number[], h?: number): number;
-    /** Experimental */
+    /** From the metric alone, without an embedding */
     gaussianCurvatureViaCartan(coords: number[], h?: number): number;
     scalarCurvature(coords: number[], h?: number): number;
 }

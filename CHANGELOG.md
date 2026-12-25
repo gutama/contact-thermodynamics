@@ -118,6 +118,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `Curvature2Form.compute` returns the correct curvature 2-form, and
+  `gaussianCurvatureViaCartan`, which gave K = 1/4 on a unit sphere, the correct
+  Gaussian curvature. It now works on `HyperbolicPlane` too.
+- `Curvature2Form.scalarCurvature` works on 3D manifolds. It treated them as
+  surfaces, and returned NaN or threw.
+- `GACurvedPilotWave.parallelTransportPhase` is correct on curved manifolds, and
+  rejects bivectors outside the tangent space.
+- `GAParallelTransport.verifyGaussBonnet` takes its error modulo 2π. It reported
+  an error of 2π for loops enclosing more than π of curvature.
 - `GAGeodesicSolver`, `GAParallelTransport` and `GACovariantDerivative` are now
   correct where coordinate vectors change length along the path. On a sphere,
   only geodesics along meridians and the equator were right before. They also

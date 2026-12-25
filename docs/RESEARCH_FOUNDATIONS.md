@@ -321,8 +321,9 @@ bivector classes used by the pilot-wave connection.
   `ω_i = ½ e^j ∧ (∂_i e_j)` (returns an array of `Bivector3D`/`Bivector4D`),
   `along(coords, u)` = `u^i ω_i`. Replaces Christoffel symbols.
 - `Curvature2Form` — `compute(coords)` implements `Ω = dω + ω∧ω`
-  (`Ω_ij = ∂_i ω_j − ∂_j ω_i + ω_i × ω_j`); plus Gaussian/scalar curvature.
-- `GACovariantDerivative` — `∇_u A = ∂_u A + ω(u) × A`.
+  as tangent bivectors, from the connection matrices on coordinate components;
+  plus Gaussian/scalar curvature.
+- `GACovariantDerivative` — `∇_u w = (∂_u w^j) e_j + w^j ∇_u e_j`.
 - Concrete manifolds: `Sphere2D`, `Torus2D`, `HyperbolicPlane`, `Sphere3D`,
   `Torus3D`, `HyperbolicSpace3D`.
 

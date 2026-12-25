@@ -844,64 +844,66 @@
         }
 
         /**
-         * Compute the exterior derivative of connection: dω
+         * Curvature operators from the Cartan structure equation, F = dA + A ∧ A.
          * 
-         * (dω)_ij = ∂_i ω_j - ∂_j ω_i  (bivector-valued)
+         * Aᵢ is the connection as a matrix on coordinate components,
+         * Aᵢ w = eᵏ · (wʲ ∇ᵢeⱼ), so
+         * 
+         *   [∇ᵢ, ∇ⱼ] w = F[i][j] w,   F[i][j] = ∂ᵢAⱼ - ∂ⱼAᵢ + AᵢAⱼ - AⱼAᵢ
          * 
          * @param {number[]} coords
-         * @param {number} h
-         * @returns {Bivector3D[][]} Matrix of bivectors [i][j]
+         * @param {number} h - Step size for numerical derivatives
+         * @returns {number[][][][]} F[i][j][k][m]: component k of F[i][j] e_m
+         * @private
          */
-        _computeDOmega(coords, h = 1e-5) {
-            const dim = this.manifold.dim;
-            const dOmega = [];
+        _curvatureOperators(coords, h) {
+            const axes = coords.map((_, i) => coords.map((_, j) => (i === j ? 1 : 0)));
 
-            for (let i = 0; i < dim; i++) {
-                dOmega[i] = [];
+            // A(c)[i][m][k]: component k of ∇ᵢe_m
+            const A = c => axes.map(ei => axes.map(em => this.connection.frameChange(c, ei, em, h)));
+            const here = A(coords);
+            const dA = axes.map(ei => {
+                const plus = A(coords.map((c, k) => c + h * ei[k]));
+                const minus = A(coords.map((c, k) => c - h * ei[k]));
+                return plus.map((Aj, j) => Aj.map((col, m) =>
+                    col.map((a, k) => (a - minus[j][m][k]) / (2 * h))));
+            });
 
-                const coords_plus = [...coords];
-                const coords_minus = [...coords];
-                coords_plus[i] += h;
-                coords_minus[i] -= h;
+            // Component k of Aᵢ Aⱼ e_m
+            const product = (i, j, k, m) =>
+                here[j][m].reduce((sum, a, l) => sum + here[i][l][k] * a, 0);
 
-                const omega_plus = this.connection.computeAt(coords_plus, h);
-                const omega_minus = this.connection.computeAt(coords_minus, h);
-
-                for (let j = 0; j < dim; j++) {
-                    // ∂_i ω_j
-                    dOmega[i][j] = omega_plus[j].sub(omega_minus[j]).scale(1 / (2 * h));
-                }
-            }
-
-            return dOmega;
+            return axes.map((_, i) => axes.map((_, j) => axes.map((_, k) => axes.map((_, m) =>
+                dA[i][j][m][k] - dA[j][i][m][k] + product(i, j, k, m) - product(j, i, k, m)))));
         }
 
         /**
-         * Compute full curvature 2-form components: Ω_ij = ∂_i ω_j - ∂_j ω_i + ω_i × ω_j
+         * Compute the curvature 2-form Ω = dω + ω ∧ ω as tangent bivectors.
+         * 
+         * Ω_ij is defined by [∇ᵢ, ∇ⱼ] w = Ω_ij × w with B × w = ½(Bw - wB), so
+         * Ω₁₂ = K e₁ ∧ e₂ on a surface. `commutatorWithVector` of the bivector
+         * classes has the opposite sign to this product.
          * 
          * @param {number[]} coords
-         * @returns {Bivector3D[][]} Matrix of curvature bivectors
+         * @param {number} h - Step size for numerical derivatives
+         * @returns {Bivector3D[][]|Bivector4D[][]} Matrix of curvature bivectors
          */
-        compute(coords, h = 1e-5) {
-            const dim = this.manifold.dim;
-            const omega = this.connection.computeAt(coords, h);
-            const dOmega = this._computeDOmega(coords, h);
+        compute(coords, h = 1e-4) {
+            const { frame } = this.manifold.frame(coords);
+            const gInv = this.manifold.metricInverse(coords);
 
-            const Omega = [];
-            for (let i = 0; i < dim; i++) {
-                Omega[i] = [];
-                for (let j = 0; j < dim; j++) {
-                    // dω part: ∂_i ω_j - ∂_j ω_i
-                    const d_part = dOmega[i][j].sub(dOmega[j][i]);
-
-                    // ω ∧ ω part: ω_i × ω_j (commutator)
-                    const wedge_part = omega[i].commutatorWithBivector(omega[j]);
-
-                    Omega[i][j] = d_part.add(wedge_part);
+            return this._curvatureOperators(coords, h).map(row => row.map(F => {
+                // Ω = ½ Ωᵏˡ e_k ∧ e_l with Ωᵏˡ = Fᵏ_m gᵐˡ
+                let Omega = this.connection._zeroBivector();
+                for (let k = 0; k < frame.length; k++) {
+                    for (let l = k + 1; l < frame.length; l++) {
+                        Omega = Omega.add(this.connection
+                            ._bivectorFromWedge(frame[k], frame[l])
+                            .scale(dot(F[k], gInv[l])));
+                    }
                 }
-            }
-
-            return Omega;
+                return Omega;
+            }));
         }
 
         /**
@@ -1052,50 +1054,41 @@
         }
 
         /**
-         * Compute Gaussian curvature via Cartan curvature 2-form (experimental).
+         * Compute Gaussian curvature via the Cartan curvature 2-form.
          * 
-         * K = Ω₁₂ · (e₁ ∧ e₂) / |e₁ ∧ e₂|²
+         * K = e₁ · (Ω₁₂ × e₂) / |e₁ ∧ e₂|²
+         * 
+         * Works from the metric alone, so it needs no embedding.
          * 
          * @param {number[]} coords
          * @returns {number}
          */
-        gaussianCurvatureViaCartan(coords, h = 1e-5) {
+        gaussianCurvatureViaCartan(coords, h = 1e-4) {
             if (this.manifold.dim !== 2) {
                 throw new Error('Gaussian curvature only defined for 2D');
             }
 
-            const Omega = this.compute(coords, h);
-            const frame = this.manifold.frame(coords);
-
-            // Ω₁₂ = Omega[0][1]
-            const Omega_12 = Omega[0][1];
-
-            // Tangent bivector: e₁ ∧ e₂
-            const e1 = frame.frame[0];
-            const e2 = frame.frame[1];
-            const tangent_plane = Bivector3D.fromWedge(e1, e2);
-
-            // Sectional curvature: K = Ω₁₂ · (e₁ ∧ e₂) / |e₁ ∧ e₂|²
-            const numerator = Omega_12.innerWithBivector(tangent_plane);
-            const denominator = tangent_plane.normSquared();
-
-            if (abs(denominator) < EPSILON) {
-                return 0;
-            }
-
-            return numerator / denominator;
+            const F12 = this._curvatureOperators(coords, h)[0][1];
+            const g = this.manifold.metric(coords);
+            return (g[0][0] * F12[0][1] + g[0][1] * F12[1][1]) / det2x2(g);
         }
 
         /**
          * Compute scalar curvature R.
          * 
          * For 2D: R = 2K (twice Gaussian curvature)
+         * Otherwise: R = gʲᵐ eⁱ · ([∇ᵢ, ∇ⱼ] e_m)
          * 
          * @param {number[]} coords
          * @returns {number}
          */
-        scalarCurvature(coords, h = 1e-5) {
-            return 2 * this.gaussianCurvature(coords, h);
+        scalarCurvature(coords, h) {
+            if (this.manifold.dim === 2) {
+                return 2 * this.gaussianCurvature(coords, h);
+            }
+            const F = this._curvatureOperators(coords, h || 1e-4);
+            const gInv = this.manifold.metricInverse(coords);
+            return F.reduce((sum, Fi, i) => sum + Fi.reduce((s, Fij, j) => s + dot(gInv[j], Fij[i]), 0), 0);
         }
     }
 

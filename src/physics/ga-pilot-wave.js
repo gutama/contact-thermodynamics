@@ -79,7 +79,7 @@
         PilotWave = global.PilotWave;
     }
     const { Algebra } = GA;
-    const { SmearingKernel } = PilotWave;
+    const { SmearingKernel, CurvedSpacePilotWave } = PilotWave;
 
     const GA_EPSILON = 1e-12;
     const cos = Math.cos;
@@ -629,10 +629,10 @@
         }
 
         /**
-         * Parallel transport of a phase bivector along a tangent direction,
-         * solving dB/dλ + ω(v) × B = 0 with the connection bivector — reuses the
-         * same `commutatorWithBivector` machinery as CurvedSpacePilotWave. With a
-         * zero connection (flat), the bivector is returned unchanged.
+         * Parallel transport of a phase bivector, solving ∇_v B = 0 along the
+         * straight coordinate line start + λ·dir. The same calculation as
+         * CurvedSpacePilotWave.parallelTransport: the bivector must lie in the
+         * tangent space at the start.
          * @param {Object} phaseBivector - Bivector3D/Bivector4D
          * @param {number[]} startCoords
          * @param {number[]} tangentDir
@@ -641,25 +641,8 @@
          * @returns {Object} Transported bivector
          */
         parallelTransportPhase(phaseBivector, startCoords, tangentDir, distance = 1, nSteps = 100) {
-            if (!this.connection) {
-                throw new Error('ConnectionBivector required for parallel transport');
-            }
-            const dt = distance / nSteps;
-            const coords = [...startCoords];
-            let B = phaseBivector.clone ? phaseBivector.clone()
-                : (phaseBivector.scale ? phaseBivector.scale(1) : { ...phaseBivector });
-
-            for (let step = 0; step < nSteps; step++) {
-                const omega = this.connection.along(coords, tangentDir);
-                if (omega && typeof omega.commutatorWithBivector === 'function') {
-                    const dB = omega.commutatorWithBivector(B).scale(-dt);
-                    B = B.add(dB);
-                }
-                for (let i = 0; i < coords.length; i++) {
-                    coords[i] += tangentDir[i] * dt;
-                }
-            }
-            return B;
+            return new CurvedSpacePilotWave(null, this.manifold)
+                .parallelTransport(phaseBivector, startCoords, tangentDir, distance, nSteps);
         }
 
         toString() {

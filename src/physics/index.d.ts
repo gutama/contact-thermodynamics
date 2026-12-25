@@ -674,6 +674,7 @@ export class GACurvedPilotWave {
     /** Velocity with the identity metric */
     flatGuidanceVelocity(coords: number[], h?: number): number[];
     curvedGuidanceVelocity(coords: number[], h?: number): number[];
+    /** `phaseBivector` must lie in the tangent space at `startCoords` */
     parallelTransportPhase<B extends Bivector3D | ConnectionBivector3D | Bivector4D>(
         phaseBivector: B,
         startCoords: number[],

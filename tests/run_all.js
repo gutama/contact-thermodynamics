@@ -18,7 +18,8 @@ const suites = {
     'Pilot-Wave': ['tests/test_pilot_wave.js', 'tests/test_ga_pilot_wave.js', 'tests/test_known_solutions.js'],
     'Gravity': ['tests/test_entropic_gravity.js', ...testsIn('g2-black-hole-remnant')],
     'Namespaced Imports': ['tests/test_namespaced_imports.js'],
-    'Root Shims': ['tests/test_root_shims.js']
+    'Root Shims': ['tests/test_root_shims.js'],
+    'Types': ['tests/test_types.js']
 };
 
 const failed = Object.keys(suites).filter(name => !runSuite(name, suites[name]));

@@ -105,7 +105,7 @@ When documenting mathematical concepts:
 
 ### High Priority
 
-- [ ] TypeScript type definitions (`src/index.d.ts`)
+- [x] TypeScript type definitions (`src/index.d.ts` and `src/<module>/index.d.ts`, checked by `tests/test_types.js`)
 - [ ] Additional spacetime metrics (Kerr, Reissner-Nordström)
 - [ ] Symplectic integrators for long-time evolution
 - [ ] Browser bundle (webpack/rollup)

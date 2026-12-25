@@ -4,12 +4,15 @@
   "description": "Contact Geometry for Extended Thermodynamics - 1-Jet Bundles Framework",
   "main": "src/index.js",
   "browser": "src/index.js",
+  "unpkg": "dist/contact-thermodynamics.js",
+  "jsdelivr": "dist/contact-thermodynamics.js",
   "types": "src/index.d.ts",
   "scripts": {
+    "build": "node scripts/build-browser.js",
     "test": "node tests/test.js",
     "test:all": "node tests/run_all.js",
     "test:watch": "nodemon --watch src --watch tests --exec 'npm test'",
-    "lint": "eslint src/ tests/ examples/",
+    "lint": "eslint src/ tests/ examples/ scripts/",
     "docs": "jsdoc -c jsdoc.json",
     "example:basic": "node examples/basic-usage.js",
     "example:dynamics": "node examples/dynamics.js",
@@ -39,6 +42,7 @@
   },
   "homepage": "https://github.com/gutama/contact-thermodynamics#readme",
   "devDependencies": {
+    "esbuild": "0.28.2",
     "eslint": "^9.0.0",
     "globals": "^17.0.0",
     "jsdoc": "^4.0.0",
@@ -50,6 +54,7 @@
   },
   "files": [
     "src/",
+    "dist/",
     "README.md",
     "LICENSE"
   ]

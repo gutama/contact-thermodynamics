@@ -67,6 +67,18 @@ src/
 npm install contact-thermodynamics
 ```
 
+### In a Web Page
+
+[`dist/contact-thermodynamics.js`](dist/contact-thermodynamics.js) is the whole library in one script. It defines the global `ExtendedThermodynamics`, with the same API as the npm package:
+
+```html
+<script src="dist/contact-thermodynamics.js"></script>
+<script>
+    const CT = ExtendedThermodynamics;
+    const sphere = new CT.geometry.Sphere2D(1.0);
+</script>
+```
+
 ### Usage Patterns
 
 #### Namespaced Imports (Recommended)

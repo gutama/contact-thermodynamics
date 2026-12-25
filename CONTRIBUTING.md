@@ -25,10 +25,11 @@ Please be respectful and constructive in all interactions. We welcome contributo
 2. Create a feature branch: `git checkout -b feature/your-feature`
 3. Make your changes
 4. Add/update tests as needed
-5. Run the test suite: `npm run test:all` (`npm test` runs the core tests only)
-6. Commit with clear messages
-7. Push to your fork
-8. Open a Pull Request
+5. If you changed `src/`, run `npm run build` to update `dist/contact-thermodynamics.js`
+6. Run the test suite: `npm run test:all` (`npm test` runs the core tests only)
+7. Commit with clear messages
+8. Push to your fork
+9. Open a Pull Request
 
 ### Development Setup
 
@@ -108,7 +109,7 @@ When documenting mathematical concepts:
 - [x] TypeScript type definitions (`src/index.d.ts` and `src/<module>/index.d.ts`, checked by `tests/test_types.js`)
 - [ ] Additional spacetime metrics (Kerr, Reissner-Nordström)
 - [ ] Symplectic integrators for long-time evolution
-- [ ] Browser bundle (webpack/rollup)
+- [x] Browser bundle (`npm run build`)
 
 ### Medium Priority
 

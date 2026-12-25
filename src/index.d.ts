@@ -14,6 +14,9 @@ export * as calculus from './calculus';
 export * as contact from './contact';
 export * as physics from './physics';
 
+/** The global defined by dist/contact-thermodynamics.js */
+export as namespace ExtendedThermodynamics;
+
 /** Numerical tolerance constant */
 export const EPSILON: number;
 

@@ -101,6 +101,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `dist/contact-thermodynamics.js`: the whole library as one browser script,
+  defining the global `ExtendedThermodynamics`. `npm run build` updates it, and a
+  test fails when it is out of date. The Riemannian and entropic-flow demos use it.
 - `.github/workflows/pr-lifecycle-tracker.yml`: opens a labelled tracking issue
   when a PR is opened and closes it when the PR is closed/merged.
 
@@ -164,7 +167,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Planned
 - Additional spacetime metrics (Kerr, Reissner-Nordström)
 - Symplectic integrators for long-time evolution
-- Browser bundle (webpack/rollup)
 - Contact transformations
 - Non-equilibrium thermodynamics extensions
 

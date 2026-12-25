@@ -16,7 +16,7 @@
 
     const CT = typeof module !== 'undefined' && module.exports
         ? { ...require('../src/mesh.js'), ...require('../src/mesh-entropic-flow.js') }
-        : global.ContactThermo;
+        : global.ExtendedThermodynamics;
     const { TriangleMesh, EntropicMeshflow } = CT;
 
     const { PI, sqrt, exp, cos, sin, min, max, random } = Math;

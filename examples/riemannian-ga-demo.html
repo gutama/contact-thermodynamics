@@ -403,10 +403,7 @@
         </div>
     </div>
 
-    <script src="../src/utils.js"></script>
-    <script src="../src/algebra/multivector.js"></script>
-    <script src="../src/geometry/riemannian-ga.js"></script>
-    <script src="../src/geometry/geodesic.js"></script>
+    <script src="../dist/contact-thermodynamics.js"></script>
     <script>
         // ========================================================================
         // Demo Application
@@ -445,13 +442,13 @@
         function createManifold(type) {
             switch (type) {
                 case 'sphere':
-                    return new RiemannianGA.Sphere2D(1.0);
+                    return new ExtendedThermodynamics.Sphere2D(1.0);
                 case 'torus':
-                    return new RiemannianGA.Torus2D(2.0, 1.0);
+                    return new ExtendedThermodynamics.Torus2D(2.0, 1.0);
                 case 'hyperbolic':
-                    return new RiemannianGA.HyperbolicPlane();
+                    return new ExtendedThermodynamics.HyperbolicPlane();
                 default:
-                    return new RiemannianGA.Sphere2D(1.0);
+                    return new ExtendedThermodynamics.Sphere2D(1.0);
             }
         }
 
@@ -738,8 +735,8 @@
 
             // Create manifold and solver
             currentManifold = createManifold(manifoldType);
-            currentSolver = new GeodesicGA.GAGeodesicSolver(currentManifold);
-            currentTransport = new GeodesicGA.GAParallelTransport(currentManifold);
+            currentSolver = new ExtendedThermodynamics.GAGeodesicSolver(currentManifold);
+            currentTransport = new ExtendedThermodynamics.GAParallelTransport(currentManifold);
 
             // Initial conditions
             let x0, v0;
@@ -756,7 +753,7 @@
                 lastSolution = currentSolver.solve(x0, v0, tFinal, tFinal / 100);
 
                 // Compute curvature at starting point
-                const curvature = new RiemannianGA.Curvature2Form(currentManifold);
+                const curvature = new ExtendedThermodynamics.Curvature2Form(currentManifold);
                 const K = curvature.gaussianCurvature(x0);
 
                 const curvatureEl = document.getElementById('curvatureValue');
@@ -852,7 +849,7 @@
             const manifoldType = manifoldSelect.value;
             currentManifold = createManifold(manifoldType);
 
-            const integrator = new GeodesicGA.GaussBonnetIntegrator(currentManifold);
+            const integrator = new ExtendedThermodynamics.GaussBonnetIntegrator(currentManifold);
 
             let result;
             if (manifoldType === 'sphere') {

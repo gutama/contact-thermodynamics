@@ -19,7 +19,8 @@ const suites = {
     'Gravity': ['tests/test_entropic_gravity.js', ...testsIn('g2-black-hole-remnant')],
     'Namespaced Imports': ['tests/test_namespaced_imports.js'],
     'Root Shims': ['tests/test_root_shims.js'],
-    'Types': ['tests/test_types.js']
+    'Types': ['tests/test_types.js'],
+    'Browser Bundle': ['tests/test_browser_bundle.js']
 };
 
 const failed = Object.keys(suites).filter(name => !runSuite(name, suites[name]));

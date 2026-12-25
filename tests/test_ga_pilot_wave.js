@@ -283,6 +283,15 @@ section('V. Curved-space GA reduces to flat GA when g=I, ω=0');
         const Bt = cpwFlat.parallelTransportPhase(B0, [0, 0], [1, 0], 1.0, 20);
         const drift = hypot(Bt.e23 - B0.e23, Bt.e31 - B0.e31) + abs(Bt.e12 - B0.e12);
         assert(t, drift < 1e-9, `zero connection ⇒ phase bivector unchanged (drift=${drift.toExponential(2)})`);
+
+        // On a sphere the tangent plane at the start becomes the one at the end.
+        const cpwSphere = new GACurvedPilotWave(Sfn, new RGA.Sphere2D(1), {});
+        const normal = ([th, ph]) =>
+            [Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph), Math.cos(th)];
+        const moved = cpwSphere.parallelTransportPhase(
+            RGA.Bivector3D.fromArray(normal([1, 0])), [1, 0], [0.5, 1], 0.8).toArray();
+        const off = hypot(...normal([1.4, 0.8]).map((n, k) => n - moved[k]));
+        assert(t, off < 1e-9, `sphere: tangent plane stays the tangent plane (off=${off.toExponential(2)})`);
     } else {
         console.log('  (skipping parallel-transport test — riemannian-ga.js unavailable)');
     }

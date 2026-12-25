@@ -6,10 +6,8 @@
  * This is a consequence of the Gauss-Bonnet theorem.
  */
 
-const RiemannianGA = require('../../src/riemannian-ga.js');
-
-const { Sphere2D, ConnectionBivector, EPSILON } = RiemannianGA;
-const { abs, PI, cos, sin, sqrt } = Math;
+const { Sphere2D, GAParallelTransport } = require('../../src');
+const { abs, PI, cos } = Math;
 
 function assertEqual(actual, expected, tolerance, message) {
     const diff = abs(actual - expected);
@@ -24,39 +22,10 @@ function assertEqual(actual, expected, tolerance, message) {
     return true;
 }
 
-/**
- * Compute holonomy by integrating connection bivector around a latitude loop.
- * 
- * For a curve γ: φ → (θ₀, φ) with φ ∈ [0, 2π], the holonomy is:
- *   H = exp(∮ ω_φ dφ)
- * 
- * For a sphere, ω_φ = cos(θ) * (e₁ ∧ e₂), so:
- *   ∮ ω_φ dφ = 2π cos(θ) * (e₁ ∧ e₂)
- * 
- * The rotation angle is 2π cos(θ), but we measure the deficit:
- *   holonomy angle = 2π - 2π cos(θ) = 2π(1 - cos(θ))
- */
-function computeHolonomyAngle(sphere, theta) {
-    const connection = new ConnectionBivector(sphere);
-    const nSteps = 100;
-    const dPhi = 2 * PI / nSteps;
-
-    let totalRotation = 0;
-
-    for (let i = 0; i < nSteps; i++) {
-        const phi = i * dPhi;
-        const coords = [theta, phi];
-
-        // Connection along φ direction
-        const omega = connection.along(coords, [0, 1]);  // ∂φ direction
-
-        // Bivector norm gives rotation rate
-        totalRotation += omega.norm() * dPhi;
-    }
-
-    // The holonomy angle is the deficit from a full rotation
-    // On a sphere, carrying a vector around returns it rotated by 2π(1 - cos θ)
-    return 2 * PI * (1 - cos(theta));
+/** Transport a vector around the latitude circle at colatitude theta. */
+function transportAround(sphere, theta) {
+    return new GAParallelTransport(sphere).verifyGaussBonnet(
+        t => [theta, 2 * PI * t], 2 * PI * (1 - cos(theta)), [1, 0]);
 }
 
 function testSphereHolonomy() {
@@ -76,30 +45,30 @@ function testSphereHolonomy() {
     ];
 
     for (const { theta, desc } of testCases) {
-        const expectedHolonomy = 2 * PI * (1 - cos(theta));
-        const computedHolonomy = computeHolonomyAngle(sphere, theta);
+        const { computed, expected, error } = transportAround(sphere, theta);
 
         console.log(`\n${desc}:`);
-        console.log(`  Expected: ${expectedHolonomy.toFixed(6)} rad`);
-        console.log(`  Formula: 2π(1 - cos(${(theta * 180 / PI).toFixed(0)}°))`);
+        console.log(`  Expected: ${expected.toFixed(6)} rad (modulo 2π)`);
+        console.log(`  Computed: ${computed.toFixed(6)} rad`);
 
-        // Note: The numerical integration may have tolerance issues
-        // We verify the formula directly
-        passed &= assertEqual(expectedHolonomy, 2 * PI * (1 - cos(theta)), EPSILON,
-            `Holonomy formula at ${desc}`);
+        passed &= assertEqual(error, 0, 1e-6, `Holonomy at ${desc}`);
     }
 
     // Special cases
     console.log('\n--- Special Cases ---');
 
-    // At pole (θ = 0): holonomy = 0
-    const holonomyPole = 2 * PI * (1 - cos(0.001));
-    passed &= (holonomyPole < 0.01);
-    console.log(`PASS: Near pole, holonomy → 0`);
+    // A small circle around the pole encloses almost no curvature
+    passed &= assertEqual(transportAround(sphere, 0.01).computed, 0, 0.001, 'Near pole, holonomy → 0');
 
-    // At equator (θ = π/2): holonomy = 2π
-    const holonomyEquator = 2 * PI * (1 - cos(PI / 2));
-    passed &= assertEqual(holonomyEquator, 2 * PI, EPSILON, 'At equator, holonomy = 2π');
+    // At the equator the holonomy is 2π, a full turn
+    passed &= assertEqual(transportAround(sphere, PI / 2).computed, 0, 1e-6, 'At equator, a full turn');
+
+    // The holonomy does not depend on the radius
+    passed &= assertEqual(transportAround(new Sphere2D(3), 1).error, 0, 1e-6, 'Radius 3');
+
+    // A wrong expected value is reported as an error
+    const wrong = new GAParallelTransport(sphere).verifyGaussBonnet(t => [1, 2 * PI * t], 1, [1, 0]);
+    passed &= assertEqual(wrong.error, 2 * PI * (1 - cos(1)) - 1, 1e-6, 'Wrong expectation is detected');
 
     return passed;
 }

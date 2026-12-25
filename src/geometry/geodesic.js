@@ -404,11 +404,13 @@
          * @param {Function} loop - Closed curve
          * @param {number} expectedHolonomy - Theoretical value
          * @param {number[]} w0 - Initial vector
-         * @returns {Object} {computed, expected, error}
+         * @returns {Object} {computed, expected, error}, with the error taken modulo 2π
          */
         verifyGaussBonnet(loop, expectedHolonomy, w0, nSteps = 200) {
             const computed = this.holonomyAngle(loop, w0, nSteps);
-            const error = abs(computed - expectedHolonomy);
+            // Angles are only known up to full turns
+            const difference = computed - expectedHolonomy;
+            const error = abs(difference - 2 * PI * Math.round(difference / (2 * PI)));
 
             return {
                 computed,

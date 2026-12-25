@@ -118,6 +118,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `GAGeodesicSolver`, `GAParallelTransport` and `GACovariantDerivative` are now
+  correct where coordinate vectors change length along the path. On a sphere,
+  only geodesics along meridians and the equator were right before. They also
+  work on `HyperbolicPlane`, where they used to throw. Transport along a curve
+  is now fourth-order accurate in the step. The new
+  `ConnectionBivector.frameChange` computes the term they share.
+- `examples/riemannian-ga-demo.html` loads the modules it needs. Every computation
+  in it used to fail.
 - `CurvedSpacePilotWave.parallelTransport` no longer throws for every bivector.
   It now transports bivectors in the tangent space, and rejects others.
 - TypeScript definitions now match the code. 34 of the 90 root exports had no
